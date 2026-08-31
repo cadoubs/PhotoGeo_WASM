@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PhotoGeo WASM - Browser-Based Optimization</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        header p {
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+        
+        .content {
+            padding: 30px;
+        }
+        
+        .drop-zone {
+            border: 3px dashed #667eea;
+            border-radius: 8px;
+            padding: 60px 20px;
+            text-align: center;
+            background: #f8f9fa;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 30px;
+        }
+        
+        .drop-zone.dragover {
+            background: #e3f2fd;
+            border-color: #2196f3;
+            transform: scale(1.02);
+        }
+        
+        .drop-zone h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+        }
+        
+        .drop-zone p {
+            color: #666;
+            margin-bottom: 10px;
+        }
+        
+        .file-input {
+            display: none;
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: transform 0.2s;
+            margin: 10px 5px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .settings {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .setting-group {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+        }
+        
+        .setting-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .setting-group input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        
+        #progress {
+            display: none;
+            margin: 20px 0;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #e0e0e0;
+            border-radius: 15px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+        }
+        
+        #console {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            max-height: 400px;
+            overflow-y: auto;
+            margin-top: 20px;
+            display: none;
+        }
+        
+        #console.active {
+            display: block;
+        }
+        
+        .console-line {
+            margin: 5px 0;
+            line-height: 1.5;
+        }
+        
+        .console-line.success {
+            color: #4ec9b0;
+        }
+        
+        .console-line.error {
+            color: #f48771;
+        }
+        
+        .console-line.info {
+            color: #9cdcfe;
+        }
+        
+        .results {
+            display: none;
+            margin-top: 30px;
+            padding: 20px;
+            background: #f0f8ff;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .results.active {
+            display: block;
+        }
+        
+        .results h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+        
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📸 PhotoGeo WASM</h1>
+            <p>Photogrammetric georeferencing running entirely in your browser</p>
+            <p style="font-size: 0.9em; margin-top: 10px;">✨ No installation • No backend • Pure JavaScript</p>
+        </header>
+        
+        <div class="content">
+            <div class="drop-zone" id="dropZone">
+                <h3>📁 Drop Your .txt File Here</h3>
+                <p>Or click to browse</p>
+                <p style="font-size: 0.9em; color: #999;">Supports PhotoGeo .txt format with points and camera parameters</p>
+                <input type="file" id="fileInput" class="file-input" accept=".txt">
+            </div>
+            
+            <div class="settings">
+                <div class="setting-group">
+                    <label>Image Width (pixels)</label>
+                    <input type="number" id="imageWidth" value="4032" min="1">
+                </div>
+                <div class="setting-group">
+                    <label>Image Height (pixels)</label>
+                    <input type="number" id="imageHeight" value="3024" min="1">
+                </div>
+                <div class="setting-group">
+                    <label>Max Iterations</label>
+                    <input type="number" id="maxIterations" value="100" min="1">
+                </div>
+                <div class="setting-group">
+                    <label>Tolerance</label>
+                    <input type="number" id="tolerance" value="0.000001" step="0.000001">
+                </div>
+            </div>
+            
+            <div style="text-align: center;">
+                <button class="btn" id="optimizeBtn" disabled>🚀 Run Optimization</button>
+                <button class="btn" id="downloadBtn" disabled style="background: #28a745;">💾 Download Results</button>
+            </div>
+            
+            <div id="progress">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill">0%</div>
+                </div>
+            </div>
+            
+            <div class="results" id="results">
+                <h3>📊 Optimization Results</h3>
+                <div class="stat-grid" id="statGrid"></div>
+            </div>
+            
+            <div id="console"></div>
+        </div>
+    </div>
+    
+    <script type="module">
+        import { optimizePhotoGeo, generateOutputFile } from './src/photogeo.js';
+        
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const optimizeBtn = document.getElementById('optimizeBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const consoleEl = document.getElementById('console');
+        const resultsEl = document.getElementById('results');
+        const progressEl = document.getElementById('progress');
+        const progressFill = document.getElementById('progressFill');
+        const statGrid = document.getElementById('statGrid');
+        
+        let fileContent = null;
+        let optimizationResult = null;
+        
+        // Override console.log to display in UI
+        const originalLog = console.log;
+        console.log = (...args) => {
+            originalLog(...args);
+            logToConsole(args.join(' '), 'info');
+        };
+        
+        function logToConsole(message, type = 'info') {
+            consoleEl.classList.add('active');
+            const line = document.createElement('div');
+            line.className = `console-line ${type}`;
+            line.textContent = message;
+            consoleEl.appendChild(line);
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+        
+        console.log('Initializing drop zone...', dropZone);
+        
+        // Prevent default browser behavior for drag and drop globally
+        window.addEventListener('dragover', (e) => e.preventDefault());
+        window.addEventListener('drop', (e) => e.preventDefault());
+        
+        // Drag and drop on dropZone
+        dropZone.addEventListener('click', () => fileInput.click());
+        
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.add('dragover');
+            console.log('dragover on dropZone');
+        });
+        
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+            console.log('dragleave from dropZone');
+        });
+        
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.remove('dragover');
+            console.log('drop on dropZone', e.dataTransfer.files);
+            
+            if (e.dataTransfer.files.length > 0) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+        
+        function handleFile(file) {
+            if (!file.name.endsWith('.txt')) {
+                alert('Please select a .txt file');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                fileContent = e.target.result;
+                optimizeBtn.disabled = false;
+                logToConsole(`✓ Loaded file: ${file.name}`, 'success');
+                dropZone.querySelector('h3').textContent = `✓ ${file.name}`;
+            };
+            reader.readAsText(file);
+        }
+        
+        optimizeBtn.addEventListener('click', async () => {
+            if (!fileContent) return;
+            
+            // Clear previous results
+            consoleEl.innerHTML = '';
+            consoleEl.classList.add('active');
+            resultsEl.classList.remove('active');
+            statGrid.innerHTML = '';
+            
+            // Disable buttons
+            optimizeBtn.disabled = true;
+            downloadBtn.disabled = true;
+            
+            // Show progress
+            progressEl.style.display = 'block';
+            progressFill.style.width = '0%';
+            progressFill.textContent = 'Starting...';
+            
+            try {
+                const imageSize = [
+                    parseInt(document.getElementById('imageWidth').value),
+                    parseInt(document.getElementById('imageHeight').value)
+                ];
+                
+                const options = {
+                    maxIterations: parseInt(document.getElementById('maxIterations').value),
+                    tolerance: parseFloat(document.getElementById('tolerance').value)
+                };
+                
+                logToConsole('🚀 Starting optimization...', 'info');
+                progressFill.style.width = '30%';
+                progressFill.textContent = 'Optimizing...';
+                
+                // Run optimization (give UI time to update)
+                await new Promise(resolve => setTimeout(resolve, 100));
+                
+                optimizationResult = optimizePhotoGeo(fileContent, imageSize, options);
+                
+                progressFill.style.width = '100%';
+                progressFill.textContent = 'Complete!';
+                
+                // Display results
+                displayResults(optimizationResult);
+                
+                logToConsole('✓ Optimization complete!', 'success');
+                downloadBtn.disabled = false;
+                
+            } catch (error) {
+                logToConsole(`✗ Error: ${error.message}`, 'error');
+                console.error(error);
+            } finally {
+                optimizeBtn.disabled = false;
+                setTimeout(() => {
+                    progressEl.style.display = 'none';
+                }, 2000);
+            }
+        });
+        
+        function displayResults(result) {
+            resultsEl.classList.add('active');
+            
+            const improvement = ((1 - result.finalError / result.initialError) * 100).toFixed(1);
+            
+            statGrid.innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-label">Initial Error</div>
+                    <div class="stat-value">${result.initialError.toFixed(2)} px</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Final Error</div>
+                    <div class="stat-value">${result.finalError.toFixed(2)} px</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Improvement</div>
+                    <div class="stat-value">${improvement}%</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Points</div>
+                    <div class="stat-value">${result.points.length}</div>
+                </div>
+            `;
+        }
+        
+        downloadBtn.addEventListener('click', () => {
+            if (!optimizationResult) return;
+            
+            const output = generateOutputFile(optimizationResult);
+            const blob = new Blob([output], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'photogeo_optimized.txt';
+            a.click();
+            URL.revokeObjectURL(url);
+            
+            logToConsole('✓ Results downloaded!', 'success');
+        });
+    </script>
+</body>
+</html>

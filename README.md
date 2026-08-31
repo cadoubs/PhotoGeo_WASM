@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # PhotoGeo WASM - Browser-Based Photogrammetric Optimization
 
 A pure JavaScript implementation of PhotoGeo that runs entirely in the browser. No installation, no backend, no Julia required!
@@ -207,3 +208,7 @@ This is a standalone port of PhotoGeo to JavaScript. For the original Julia impl
 ---
 
 **Made with ❤️ using pure JavaScript**
+=======
+# PhotoGeo_WASM
+Localize precisely landscape images from their geographic keypoints
+>>>>>>> c4066c5bcbecb2869e2a5be9ed70b67054e8c80b

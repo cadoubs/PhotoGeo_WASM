@@ -3,476 +3,371 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PhotoGeo WASM - Browser-Based Optimization</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-        }
-        
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-            overflow: hidden;
-        }
-        
-        header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 30px;
-            text-align: center;
-        }
-        
-        header h1 {
-            font-size: 2.5em;
-            margin-bottom: 10px;
-        }
-        
-        header p {
-            opacity: 0.9;
-            font-size: 1.1em;
-        }
-        
-        .content {
-            padding: 30px;
-        }
-        
-        .drop-zone {
-            border: 3px dashed #667eea;
-            border-radius: 8px;
-            padding: 60px 20px;
-            text-align: center;
-            background: #f8f9fa;
-            cursor: pointer;
-            transition: all 0.3s;
-            margin-bottom: 30px;
-        }
-        
-        .drop-zone.dragover {
-            background: #e3f2fd;
-            border-color: #2196f3;
-            transform: scale(1.02);
-        }
-        
-        .drop-zone h3 {
-            color: #667eea;
-            margin-bottom: 15px;
-            font-size: 1.5em;
-        }
-        
-        .drop-zone p {
-            color: #666;
-            margin-bottom: 10px;
-        }
-        
-        .file-input {
-            display: none;
-        }
-        
-        .btn {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
-            padding: 12px 30px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 16px;
-            font-weight: 600;
-            transition: transform 0.2s;
-            margin: 10px 5px;
-        }
-        
-        .btn:hover {
-            transform: translateY(-2px);
-        }
-        
-        .btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-            transform: none;
-        }
-        
-        .settings {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 20px;
-            margin-bottom: 30px;
-        }
-        
-        .setting-group {
-            background: #f8f9fa;
-            padding: 20px;
-            border-radius: 8px;
-        }
-        
-        .setting-group label {
-            display: block;
-            margin-bottom: 8px;
-            font-weight: 600;
-            color: #333;
-        }
-        
-        .setting-group input {
-            width: 100%;
-            padding: 10px;
-            border: 2px solid #ddd;
-            border-radius: 6px;
-            font-size: 14px;
-        }
-        
-        #progress {
-            display: none;
-            margin: 20px 0;
-        }
-        
-        .progress-bar {
-            width: 100%;
-            height: 30px;
-            background: #e0e0e0;
-            border-radius: 15px;
-            overflow: hidden;
-            position: relative;
-        }
-        
-        .progress-fill {
-            height: 100%;
-            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
-            transition: width 0.3s;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-weight: 600;
-        }
-        
-        #console {
-            background: #1e1e1e;
-            color: #d4d4d4;
-            padding: 20px;
-            border-radius: 8px;
-            font-family: 'Courier New', monospace;
-            font-size: 13px;
-            max-height: 400px;
-            overflow-y: auto;
-            margin-top: 20px;
-            display: none;
-        }
-        
-        #console.active {
-            display: block;
-        }
-        
-        .console-line {
-            margin: 5px 0;
-            line-height: 1.5;
-        }
-        
-        .console-line.success {
-            color: #4ec9b0;
-        }
-        
-        .console-line.error {
-            color: #f48771;
-        }
-        
-        .console-line.info {
-            color: #9cdcfe;
-        }
-        
-        .results {
-            display: none;
-            margin-top: 30px;
-            padding: 20px;
-            background: #f0f8ff;
-            border-radius: 8px;
-            border-left: 4px solid #667eea;
-        }
-        
-        .results.active {
-            display: block;
-        }
-        
-        .results h3 {
-            color: #667eea;
-            margin-bottom: 15px;
-        }
-        
-        .stat-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 15px;
-            margin: 20px 0;
-        }
-        
-        .stat-card {
-            background: white;
-            padding: 15px;
-            border-radius: 6px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-        }
-        
-        .stat-label {
-            font-size: 12px;
-            color: #666;
-            margin-bottom: 5px;
-        }
-        
-        .stat-value {
-            font-size: 24px;
-            font-weight: 700;
-            color: #667eea;
-        }
-    </style>
+    <title>PhotoGeo</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <link rel="stylesheet" href="css/annotator.css">
 </head>
-<body>
+<body oncontextmenu="return false;">
     <div class="container">
-        <header>
-            <h1>📸 PhotoGeo WASM</h1>
-            <p>Photogrammetric georeferencing running entirely in your browser</p>
-            <p style="font-size: 0.9em; margin-top: 10px;">✨ No installation • No backend • Pure JavaScript</p>
-        </header>
-        
-        <div class="content">
-            <div class="drop-zone" id="dropZone">
-                <h3>📁 Drop Your .txt File Here</h3>
-                <p>Or click to browse</p>
-                <p style="font-size: 0.9em; color: #999;">Supports PhotoGeo .txt format with points and camera parameters</p>
-                <input type="file" id="fileInput" class="file-input" accept=".txt">
-            </div>
-            
-            <div class="settings">
-                <div class="setting-group">
-                    <label>Image Width (pixels)</label>
-                    <input type="number" id="imageWidth" value="4032" min="1">
+        <div class="split-container">
+            <div class="left-panel" id="leftPanel">
+                <div class="canvas-container" id="canvasContainer">
+                    <canvas id="imageCanvas"></canvas>
                 </div>
-                <div class="setting-group">
-                    <label>Image Height (pixels)</label>
-                    <input type="number" id="imageHeight" value="3024" min="1">
-                </div>
-                <div class="setting-group">
-                    <label>Max Iterations</label>
-                    <input type="number" id="maxIterations" value="100" min="1">
-                </div>
-                <div class="setting-group">
-                    <label>Tolerance</label>
-                    <input type="number" id="tolerance" value="0.000001" step="0.000001">
+                <div class="zoom-controls">
+                    <button id="zoomIn">+</button>
+                    <button id="zoomOut">-</button>
+                    <button id="resetZoom">Reset</button>
+                    <span id="cursorPos">0, 0</span>
                 </div>
             </div>
-            
-            <div style="text-align: center;">
-                <button class="btn" id="optimizeBtn" disabled>🚀 Run Optimization</button>
-                <button class="btn" id="downloadBtn" disabled style="background: #28a745;">💾 Download Results</button>
-            </div>
-            
-            <div id="progress">
-                <div class="progress-bar">
-                    <div class="progress-fill" id="progressFill">0%</div>
+            <div class="gutter" id="gutter"></div>
+            <div class="right-panel" id="rightPanel">
+                <div class="top-section" id="topSection">
+                    <h1>📸 PhotoGeo Annotator</h1>
+                    
+                    <div id="filenameDisplay" class="filename-display">
+                        <span id="currentFilename">← Drop image file on canvas</span>
+                        <label for="txtFileInput" class="load-txt-btn" id="txtDropZone" title="Load .txt file - click or drag & drop">
+                            📄 Load .txt
+                        </label>
+                        <input type="file" id="txtFileInput" accept=".txt" style="display: none;">
+                    </div>
+                    
+                    <hr class="section-separator">
+
+                    <div class="section">
+                        <h2>Camera Parameters</h2>
+                        
+                        <!-- Hidden fields for compatibility -->
+                        <input type="hidden" id="camPos" value="0* 0* 0*">
+                        <input type="hidden" id="camPosTol" value="100 100 100">
+                        <input type="hidden" id="camAng" value="0* 0* 0*">
+                        <input type="hidden" id="camAngTol" value="30 10 5">
+                        <input type="hidden" id="camSensor" value="36 24">
+                        <input type="hidden" id="camFocal" value="50*">
+                        <input type="hidden" id="camDist" value="0">
+                        
+                        <!-- Position Section -->
+                        <div class="param-section">
+                            <h3>Position <input type="checkbox" id="toggleAllPos" title="Enable/disable all Position parameters"></h3>
+                            <table class="param-table">
+                                <thead>
+                                    <tr>
+                                        <th></th>
+                                        <th id="camPosLabelX">X (m) <input type="checkbox" id="optPos0"></th>
+                                        <th id="camPosLabelY">Y (m) <input type="checkbox" id="optPos1"></th>
+                                        <th id="camPosLabelZ">Z (m) <input type="checkbox" id="optPos2"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td></td>
+                                        <td><input type="number" id="camPosX" value="0" step="0.1"></td>
+                                        <td><input type="number" id="camPosY" value="0" step="0.1"></td>
+                                        <td><input type="number" id="camPosZ" value="0" step="0.1"></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="row-label">Tol.</td>
+                                        <td><input type="number" id="camPosTolX" value="100" step="1"></td>
+                                        <td><input type="number" id="camPosTolY" value="100" step="1"></td>
+                                        <td><input type="number" id="camPosTolZ" value="100" step="1"></td>
+                                    </tr>
+                                    <!-- Lat/Lon/Alt summary removed to keep UI compact -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Angles Section -->
+                        <div class="param-section">
+                            <h3>Angles</h3>
+                            <table class="param-table">
+                                <thead>
+                                    <tr>
+                                        <th></th>
+                                        <th>Azimuth (°) <input type="checkbox" id="optAng0" checked></th>
+                                        <th>Tilt (°) <input type="checkbox" id="optAng1" checked></th>
+                                        <th>Roll (°) <input type="checkbox" id="optAng2" checked></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td></td>
+                                        <td><input type="number" id="camAngAz" value="0" step="0.1"></td>
+                                        <td><input type="number" id="camAngTilt" value="0" step="0.1"></td>
+                                        <td><input type="number" id="camAngRoll" value="0" step="0.1"></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="row-label">Tol.</td>
+                                        <td><input type="number" id="camAngTolAz" value="30" step="1"></td>
+                                        <td><input type="number" id="camAngTolTilt" value="10" step="1"></td>
+                                        <td><input type="number" id="camAngTolRoll" value="5" step="1"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Sensor Section -->
+                        <div class="param-section">
+                            <h3>Sensor</h3>
+                            <table class="param-table">
+                                <thead>
+                                    <tr>
+                                        <th></th>
+                                        <th>Width (mm) <input type="checkbox" id="optSensor0"></th>
+                                        <th>Height (mm) <input type="checkbox" id="optSensor1"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td></td>
+                                        <td><input type="number" id="camSensorW" value="36" step="0.1"></td>
+                                        <td><input type="number" id="camSensorH" value="24" step="0.1"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Focal & Distortion Section -->
+                        <div class="param-section">
+                            <h3>Optics</h3>
+                            <div class="param-row">
+                                <div class="param-cell">
+                                    <label><input type="checkbox" id="optFocal" checked> Focal (mm)</label>
+                                    <input type="number" id="camFocalVal" value="50" step="0.1">
+                                </div>
+                                <div class="param-cell">
+                                    <label>Focal Tol:</label>
+                                    <input type="number" id="camFocalTol" value="50" step="1">
+                                </div>
+                            </div>
+                            <div class="param-row" style="font-size: 12px; color: #666; padding: 5px;">
+                                <div style="display: flex; gap: 15px;">
+                                    <span id="fovDisplay">FOV: H=-- V=--</span>
+                                    <span id="equiv35mmDisplay">Equiv 35mm: --mm</span>
+                                </div>
+                            </div>
+                            <div class="param-row">
+                                <div class="param-cell">
+                                    <label><input type="checkbox" id="optDist"> Distortion</label>
+                                    <input type="number" id="camDistVal" value="0" step="0.00000001">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <button id="saveBtn" class="primary-btn">💾 Save Data (.txt)</button>
+                        <button id="saveExifBtn" class="primary-btn" style="margin-top: 10px; background-color: #007bff;">
+                            💾 Save + Export Metadata
+                        </button>
+                        <button id="exportCanvasBtn" class="primary-btn" style="margin-top: 10px; background-color: #6f42c1;">
+                            🖼️ Export Canvas (PNG)
+                        </button>
+                        <div id="statusMessage"></div>
+                    </div>
+                    <div class="section">
+                        <label>
+                            <input type="checkbox" id="showProjected"> Show Projected Points
+                        </label>
+                    </div>
+                </div>
+
+                <div class="horizontal-gutter" id="hGutter"></div>
+
+                <div class="bottom-section" id="bottomSection">
+                    <div class="section" style="height: 100%; display: flex; flex-direction: column; margin-bottom: 0;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <h2 style="margin: 0;">Map View</h2>
+                                <button id="mapOptionsBtn" onclick="document.getElementById('mapOptionsModal').style.display='flex';" title="Map Display Options" style="padding: 4px 8px; background: transparent; color: #007bff; border: none; cursor: pointer; font-size: 18px;">⚙️</button>
+                                <button id="magnifierBtn" title="Magnifier: cycle map zoom states" style="padding: 4px 8px; background: transparent; color: #007bff; border: none; cursor: pointer; font-size: 18px;">🔍</button>
+                            </div>
+                            <div style="display: flex; gap: 8px;">
+                                <button id="optimizeBtn" class="secondary-btn" style="padding: 8px 16px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">🚀 Optimize</button>
+                                <button id="exportDbBtn" title="Export Points Database" style="padding: 6px 12px; background: #17a2b8; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 13px;">📤 Export DB</button>
+                                <button id="importDbBtn" title="Import Points Database" style="padding: 6px 12px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 13px;">📥 Import DB</button>
+                                <input type="file" id="importDbFile" accept=".json" style="display: none;">
+                            </div>
+                        </div>
+                        <div id="map" style="flex: 1; height: auto;"></div>
+                        <p class="help-text" style="margin-top: 5px; font-size: 0.8em;">
+                            Click map to add/move points. Lambert 93 (EPSG:2154) stored in memory.
+                        </p>
+                    </div>
                 </div>
             </div>
-            
-            <div class="results" id="results">
-                <h3>📊 Optimization Results</h3>
-                <div class="stat-grid" id="statGrid"></div>
-            </div>
-            
-            <div id="console"></div>
         </div>
     </div>
-    
-    <script type="module">
-        import { optimizePhotoGeo, generateOutputFile } from './src/photogeo.js';
-        
-        const dropZone = document.getElementById('dropZone');
-        const fileInput = document.getElementById('fileInput');
-        const optimizeBtn = document.getElementById('optimizeBtn');
-        const downloadBtn = document.getElementById('downloadBtn');
-        const consoleEl = document.getElementById('console');
-        const resultsEl = document.getElementById('results');
-        const progressEl = document.getElementById('progress');
-        const progressFill = document.getElementById('progressFill');
-        const statGrid = document.getElementById('statGrid');
-        
-        let fileContent = null;
-        let optimizationResult = null;
-        
-        // Override console.log to display in UI
-        const originalLog = console.log;
-        console.log = (...args) => {
-            originalLog(...args);
-            logToConsole(args.join(' '), 'info');
-        };
-        
-        function logToConsole(message, type = 'info') {
-            consoleEl.classList.add('active');
-            const line = document.createElement('div');
-            line.className = `console-line ${type}`;
-            line.textContent = message;
-            consoleEl.appendChild(line);
-            consoleEl.scrollTop = consoleEl.scrollHeight;
-        }
-        
-        console.log('Initializing drop zone...', dropZone);
-        
-        // Prevent default browser behavior for drag and drop globally
-        window.addEventListener('dragover', (e) => e.preventDefault());
-        window.addEventListener('drop', (e) => e.preventDefault());
-        
-        // Drag and drop on dropZone
-        dropZone.addEventListener('click', () => fileInput.click());
-        
-        dropZone.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            dropZone.classList.add('dragover');
-            console.log('dragover on dropZone');
-        });
-        
-        dropZone.addEventListener('dragleave', () => {
-            dropZone.classList.remove('dragover');
-            console.log('dragleave from dropZone');
-        });
-        
-        dropZone.addEventListener('drop', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            dropZone.classList.remove('dragover');
-            console.log('drop on dropZone', e.dataTransfer.files);
-            
-            if (e.dataTransfer.files.length > 0) {
-                handleFile(e.dataTransfer.files[0]);
-            }
-        });
-        
-        fileInput.addEventListener('change', (e) => {
-            if (e.target.files.length > 0) {
-                handleFile(e.target.files[0]);
-            }
-        });
-        
-        function handleFile(file) {
-            if (!file.name.endsWith('.txt')) {
-                alert('Please select a .txt file');
-                return;
-            }
-            
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                fileContent = e.target.result;
-                optimizeBtn.disabled = false;
-                logToConsole(`✓ Loaded file: ${file.name}`, 'success');
-                dropZone.querySelector('h3').textContent = `✓ ${file.name}`;
-            };
-            reader.readAsText(file);
-        }
-        
-        optimizeBtn.addEventListener('click', async () => {
-            if (!fileContent) return;
-            
-            // Clear previous results
-            consoleEl.innerHTML = '';
-            consoleEl.classList.add('active');
-            resultsEl.classList.remove('active');
-            statGrid.innerHTML = '';
-            
-            // Disable buttons
-            optimizeBtn.disabled = true;
-            downloadBtn.disabled = true;
-            
-            // Show progress
-            progressEl.style.display = 'block';
-            progressFill.style.width = '0%';
-            progressFill.textContent = 'Starting...';
-            
-            try {
-                const imageSize = [
-                    parseInt(document.getElementById('imageWidth').value),
-                    parseInt(document.getElementById('imageHeight').value)
-                ];
-                
-                const options = {
-                    maxIterations: parseInt(document.getElementById('maxIterations').value),
-                    tolerance: parseFloat(document.getElementById('tolerance').value)
-                };
-                
-                logToConsole('🚀 Starting optimization...', 'info');
-                progressFill.style.width = '30%';
-                progressFill.textContent = 'Optimizing...';
-                
-                // Run optimization (give UI time to update)
-                await new Promise(resolve => setTimeout(resolve, 100));
-                
-                optimizationResult = optimizePhotoGeo(fileContent, imageSize, options);
-                
-                progressFill.style.width = '100%';
-                progressFill.textContent = 'Complete!';
-                
-                // Display results
-                displayResults(optimizationResult);
-                
-                logToConsole('✓ Optimization complete!', 'success');
-                downloadBtn.disabled = false;
-                
-            } catch (error) {
-                logToConsole(`✗ Error: ${error.message}`, 'error');
-                console.error(error);
-            } finally {
-                optimizeBtn.disabled = false;
-                setTimeout(() => {
-                    progressEl.style.display = 'none';
-                }, 2000);
-            }
-        });
-        
-        function displayResults(result) {
-            resultsEl.classList.add('active');
-            
-            const improvement = ((1 - result.finalError / result.initialError) * 100).toFixed(1);
-            
-            statGrid.innerHTML = `
-                <div class="stat-card">
-                    <div class="stat-label">Initial Error</div>
-                    <div class="stat-value">${result.initialError.toFixed(2)} px</div>
+
+    <!-- Point Selection Modal -->
+    <div id="pointModal" class="point-modal" style="display: none;">
+        <div class="point-modal-content">
+            <div class="point-modal-header">
+                <h3>Select Point</h3>
+                <span class="point-modal-close">&times;</span>
+            </div>
+            <div id="modalCoordInfo" style="padding: 10px 20px; background: #f5f5f5; border-bottom: 1px solid #ddd; font-size: 13px; color: #666;"></div>
+            <input type="text" id="pointSearchInput" class="point-search-input" placeholder="Search points..." autocomplete="off">
+            <div class="point-list" id="pointModalList"></div>
+            <div style="padding: 15px 20px; border-top: 1px solid #ddd; display: flex; gap: 10px; justify-content: flex-end;">
+                <button id="addPointBtn" style="padding: 8px 16px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">Add Point</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Map Options Modal -->
+    <div id="mapOptionsModal" class="point-modal" style="display: none;">
+        <div class="point-modal-content">
+            <div class="point-modal-header">
+                <h3>Map Display Options</h3>
+                <span class="point-modal-close map-options-close" onclick="document.getElementById('mapOptionsModal').style.display='none';">&times;</span>
+            </div>
+            <div style="padding: 15px 20px; background: #f5f5f5;">
+                <div style="display: grid; grid-template-columns: 150px 1fr; gap: 10px; font-size: 14px; align-items: center;">
+                    <!-- Map offset controls removed -->
+                    
+                    <label><strong>Coordinate System:</strong></label>
+                    <select id="coordinateSystemSelect" style="padding: 5px; border: 1px solid #ccc; border-radius: 3px;">
+                        <option value="latlon">Latitude/Longitude</option>
+                        <option value="lambert93">Lambert 93 (EPSG:2154)</option>
+                    </select>
+                    
+                    <label><strong>Altitude Unit:</strong></label>
+                    <select id="altitudeUnitSelect" style="padding: 5px; border: 1px solid #ccc; border-radius: 3px;">
+                        <option value="meters">Meters</option>
+                        <option value="feet">Feet</option>
+                    </select>
+                    
+                    <div style="grid-column: 1 / -1; border-top: 1px solid #ddd; padding-top: 10px; margin-top: 5px;">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                            <input type="checkbox" id="autoAltitudeCheckbox" style="cursor: pointer;">
+                            <strong>Auto Altitude</strong>
+                        </label>
+                        <div style="font-size: 12px; color: #666; margin-top: 4px; margin-left: 24px;">
+                            Automatically adjust altitude when dragging points on map
+                        </div>
+
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin-top: 10px;">
+                            <input type="checkbox" id="displayAltitudeCheckbox" checked style="cursor: pointer;">
+                            <strong>Display of Altitude</strong>
+                        </label>
+                        <div style="font-size: 12px; color: #666; margin-top: 4px; margin-left: 24px;">
+                            When enabled, altitude will be shown next to point names on the image.
+                        </div>
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin-top: 10px;">
+                            <input type="checkbox" id="showPixelErrorsCheckbox" checked style="cursor: pointer;">
+                            <strong>Show pixel reprojection distances</strong>
+                        </label>
+                        <div style="font-size: 12px; color: #666; margin-top: 4px; margin-left: 24px;">
+                            When enabled, the pixel distance between optimized and actual points is shown on the image.
+                        </div>
+                    </div>
+                    
+                    <div style="grid-column: 1 / -1; padding: 6px 0; font-size: 12px; color: #666;">Map offsets are disabled.</div>
                 </div>
-                <div class="stat-card">
-                    <div class="stat-label">Final Error</div>
-                    <div class="stat-value">${result.finalError.toFixed(2)} px</div>
+            </div>
+                <div style="padding: 15px 20px; border-top: 1px solid #ddd; display: flex; gap: 10px; justify-content: flex-end;">
+                    <button id="mapOptionsOkBtn" onclick="document.getElementById('mapOptionsModal').style.display='none';" style="padding: 10px 20px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">Close</button>
                 </div>
-                <div class="stat-card">
-                    <div class="stat-label">Improvement</div>
-                    <div class="stat-value">${improvement}%</div>
+        </div>
+    </div>
+
+    <!-- Edit Coordinates Modal -->
+    <div id="editCoordsModal" class="point-modal" style="display: none;">
+        <div class="point-modal-content" id="editCoordsModalContent" style="cursor: move; width: 460px;">
+            <div class="point-modal-header" style="cursor: move;">
+                <h3>Edit Coordinates: <span id="editCoordsName"></span></h3>
+                <span class="point-modal-close edit-coords-close">&times;</span>
+            </div>
+            <div style="padding: 12px 16px; background: #f5f5f5;">
+                <div style="display: grid; grid-template-columns: 120px 1fr; gap: 8px; font-size: 14px; align-items: center; max-width: 420px;">
+                    <label><strong>Point Name:</strong></label>
+                    <input type="text" id="editCoordsPointName" style="padding: 6px; border: 1px solid #ccc; border-radius: 3px;">
+                        <div style="grid-column: 1 / -1; display:flex; align-items:center; gap:8px;">
+                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                                <input type="checkbox" id="setCameraCheckbox" style="cursor: pointer;">
+                                <strong>Set camera position</strong>
+                            </label>
+                        </div>
+
+                    <!-- Compact coordinate rows; only one block is visible depending on Coordinate System -->
+                    <div id="latlonFields" style="grid-column: 1 / -1; display: none;">
+                        <label>Latitude (°):</label>
+                        <input type="number" id="editCoordsLat" step="0.000001" style="padding: 6px; border: 1px solid #ccc; border-radius: 3px;">
+
+                        <label>Longitude (°):</label>
+                        <input type="number" id="editCoordsLon" step="0.000001" style="padding: 6px; border: 1px solid #ccc; border-radius: 3px;">
+                    </div>
+
+                    <div id="lambertFields" style="grid-column: 1 / -1; display: none;">
+                        <label>X [m]:</label>
+                        <input type="number" id="editCoordsX" step="0.1" style="padding: 6px; border: 1px solid #ccc; border-radius: 3px;">
+
+                        <label>Y [m]:</label>
+                        <input type="number" id="editCoordsY" step="0.1" style="padding: 6px; border: 1px solid #ccc; border-radius: 3px;">
+                    </div>
+
+                    <label><strong>Altitude:</strong></label>
+                    <input type="number" id="editCoordsZ" step="0.1" style="padding: 6px; border: 1px solid #ccc; border-radius: 3px;">
                 </div>
-                <div class="stat-card">
-                    <div class="stat-label">Points</div>
-                    <div class="stat-value">${result.points.length}</div>
+            </div>
+            <div style="padding: 15px 20px; border-top: 1px solid #ddd; display: flex; gap: 10px; justify-content: flex-end;">
+                <button id="editCoordsApplyBtn" style="padding: 10px 20px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">Apply</button>
+                <button class="edit-coords-close" style="padding: 10px 20px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Map Click Modal -->
+    <div id="mapClickModal" class="point-modal" style="display: none;">
+        <div class="point-modal-content">
+            <div class="point-modal-header">
+                <h3>Map Click Action</h3>
+                <span class="map-modal-close">&times;</span>
+            </div>
+            <div style="padding: 15px 20px; background: #f5f5f5;">
+                <div style="display: grid; grid-template-columns: 100px 1fr; gap: 10px; font-size: 14px;">
+                    <label><strong>Name:</strong></label>
+                    <input type="text" id="mapModalName" placeholder="Leave empty to set camera position" style="padding: 5px; border: 1px solid #ccc; border-radius: 3px;">
+                    
+                    <label><strong>Latitude:</strong></label>
+                    <input type="number" id="mapModalLat" step="0.000001" style="padding: 5px; border: 1px solid #ccc; border-radius: 3px;">
+                    
+                    <label><strong>Longitude:</strong></label>
+                    <input type="number" id="mapModalLon" step="0.000001" style="padding: 5px; border: 1px solid #ccc; border-radius: 3px;">
+                    
+                    <label><strong>Altitude:</strong></label>
+                    <input type="number" id="mapModalAlt" step="1" style="padding: 5px; border: 1px solid #ccc; border-radius: 3px;">
+                    
+                    <div id="latlonFields">
+                        <label><strong>Lambert 93:</strong></label>
+                        <div id="mapModalLambert" style="padding: 5px; color: #666;"></div>
+                    </div>
+
+                    <div id="lambertFields" style="display: none;">
+                        <label><strong>Lambert X (m):</strong></label>
+                        <input type="number" id="mapModalLambertX" step="0.1" style="padding: 5px; border: 1px solid #ccc; border-radius: 3px;">
+
+                        <label><strong>Lambert Y (m):</strong></label>
+                        <input type="number" id="mapModalLambertY" step="0.1" style="padding: 5px; border: 1px solid #ccc; border-radius: 3px;">
+
+                        <label><strong>Lambert Z (m):</strong></label>
+                        <input type="number" id="mapModalLambertZ" step="0.1" style="padding: 5px; border: 1px solid #ccc; border-radius: 3px;">
+                    </div>
                 </div>
-            `;
-        }
-        
-        downloadBtn.addEventListener('click', () => {
-            if (!optimizationResult) return;
-            
-            const output = generateOutputFile(optimizationResult);
-            const blob = new Blob([output], { type: 'text/plain' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'photogeo_optimized.txt';
-            a.click();
-            URL.revokeObjectURL(url);
-            
-            logToConsole('✓ Results downloaded!', 'success');
-        });
-    </script>
+            </div>
+            <div style="padding: 15px 20px; border-top: 1px solid #ddd; display: flex; gap: 10px; justify-content: flex-end;">
+                <button id="mapModalOkBtn" style="padding: 10px 20px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://cdn.jsdelivr.net/npm/exif-js"></script>
+    <script type="module" src="js/annotator.js"></script>
 </body>
 </html>
