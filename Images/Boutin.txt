@@ -1,0 +1,56 @@
+# PhotoGeo Data File
+# Coordinate System: Lambert 93 (EPSG:2154)
+
+Points
+1000	500	400102.3 6660004.0 79.4	Bouchet2 Toit Coin Ouest
+1010	500	400109.9 6660009.2 82.5	Bouchet2 Toit Faîte Ouest
+1020	500	400109.9 6660009.2 82.5	Bouchet2 Toit Coin Nord
+1030	500	400107.0 6659997.3 79.2	Bouchet2 Toit Coin Sud
+
+#900	500	400108.0 6659997.9 82.9	Bouchet1 Toit Coin Ouest
+#910	500	400111.3 6659990.8 82.8 Bouchet1 Toit Coin Sud
+#920	500	400117.7 6659998.2 84.0 Bouchet1 Toit Faîte Nord
+#930	500	400109.9 6659994.3 84.1 Bouchet1 Toit Faîte Ouest
+950	600	400110.6 6659990.4 76.4 Bouchet1 Coin Sud
+
+1200	500	400070.4 6659985.0 74.6 Bouchet Pointe sur la Rivière
+1180	500	400077.0 6659987.5 74.8 Bouchet Arbre Pointe sur la rivière
+1100	500	400102.5 6659985.2 76.3 Bouchet Accès à la Chaussée
+1500	500	400088.9 6659974.5 74.6 Bouchet Rocher allongé Est
+1520	500	400085.9 6659973.2 74.6 Bouchet Rocher allongé Ouest
+1520	480	400092.9 6659950.0 74.6 Bouchet Gros Rocher sous la chaussée vers la Prairie
+
+500	400	400136.6 6660003.3 86.9 Bouchet Base angle du Mur
+404.61	972.30	400166	 6660064.8 109	Bouchet Sommet Ouest du Mur
+404.61	982.30	400164.2 6660062  107.5	Bouchet Base Ouest du Mur
+2144.31	1055.14	400181	 6660044  112	Bouchet Sommet Est du Mur
+404.61	982.30	400181	 6660045  110.8	Bouchet Base Ouest du Mur
+
+1000	450	400130.7 6659936.5 76.2 Bouchet Bout de la Chaussée
+
+
+300	300	400202.0 6659939.3 77.6 Pont Milieu début Allée
+400	300	400204.2 6659938.6 77.8 Pont Milieu Première Pile
+500	300	400199.3 6659921.4 77.1 Pont Milieu Portail
+500	300	400199.3 6659915.0 76.3 Pont Milieu Dernière Pile
+
+500	100	400284.1 6659859.4 85.5 Boutin Toit Coin Ouest
+400	100	400292.9 6659864.1 85.5 Boutin Toit Coin Nord
+
+
+1000	1000	400057.2 6659958.4 74.7 Prairie Début Anse Grande Gourre
+1000	1000	400189.0 6659783.8 80.2 Prairie Angle Sud du Tennis
+
+410	1000	400296.7 6659610.1 80.9 Zais1 base angle Ouest
+430	1000	400291.5 6659602.2 80.9 Zais1 base angle Sud
+
+210	1000	400311.4 6659741.5 79.5 Cayou1 base angle Sud
+
+Camera
+camera_position: 400102 66004 78
+camera_position_tolerances: 500 500 100
+camera_angles: 135.96* -4.15* 0.30*
+camera_angles_tolerance: 30 10 5
+camera_sensor_size: 60.00 61.03*
+camera_focal: 69.03*
+camera_distortion: 0.0000e+0

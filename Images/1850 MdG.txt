@@ -1,0 +1,23 @@
+# PhotoGeo Data File
+# Coordinate System: Lambert 93 (EPSG:2154)
+
+Points
+1827.00	266.00	1003714	6541355	3445	Aiguille des Grands Charmoz
+1140.00	414.00	1009344	6537622	4208	Grandes Jorasses
+1696.00	1803.00	1001855	6545699	1080	Maison Helène
+200.00	108.00	1006338	6544669	3669	Aiguille du Dru
+1284.00	481.00	1007066	6539311	3444	Aiguille du Tacul
+134.00	1173.00	1003277	6546333	1537	Sommet Cascade du Chapeau
+627.00	359.00	1006859	6542908	3412	Aiguille du Moine
+1129.38	819.03	1003419	6544589	1913	Hôtel du Montenvers
+1726.00	340.00	1003892	6541525	3305	Aiguille de la République
+919.73	1103.64	1003179	6545345	1500	V du torrent des Mottets
+
+Camera
+camera_position: 1000960 6547430 1900
+camera_position_tolerances: 500 500 100
+camera_angles: 135.96* -4.15* 0.30*
+camera_angles_tolerance: 30 10 5
+camera_sensor_size: 60.00 61.03*
+camera_focal: 69.03*
+camera_distortion: 0.0000e+0

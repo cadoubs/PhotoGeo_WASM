@@ -1,0 +1,23 @@
+# PhotoGeo Data File
+# Coordinate System: Lambert 93 (EPSG:2154)
+
+Points
+762.27	413.56	400123	6660005	88	Bouchet Base angle du Mur
+88.28	190.63	400166	6660065	109	Bouchet Sommet Ouest du Mur
+369.23	198.35	400181	6660044	112	Bouchet Sommet Est du Mur
+
+650.15	458.66	400113.1	6660011.0	81.2	Bouchet2 Toit Coin Nord
+780.31	477.99	400102	6660004	79	Bouchet2 Toit Coin Ouest
+911.75	485.72	400107	6659997	79	Bouchet2 Toit Coin Sud
+691.39	429.02	400110	6660009	83	Bouchet2 Toit Faîte Ouest
+827.99	436.76	400115	6660001	82	Bouchet2 Toit Faîte Est
+
+
+Camera
+camera_position: 400075* 6660026* 149*
+camera_position_tolerances: 100 100 100
+camera_angles: 101.41* -55.45* -16.32*
+camera_angles_tolerance: 30 10 5
+camera_sensor_size: 36.00 87.43*
+camera_focal: 30.00
+camera_distortion: 0.0000e+0

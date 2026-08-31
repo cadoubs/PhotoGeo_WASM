@@ -1,0 +1,22 @@
+# PhotoGeo Data File
+# Coordinate System: Lambert 93 (EPSG:2154)
+image_name: 1908 1135 ScanImage168_cl.png
+image_size: 1248 832
+
+Points
+42.55	473.86	400041.6	6660092.3	88.0	Bouchet5 Angle Nord
+686.39	453.37	400126.5	6659937.5	84.0	Bouchet Bout de la Chaussée
+257.82	462.68	400069.6	6660056.8	88.0	Bouchet3 Angle Ouest
+1181.24	476.29	400048.8	6659954.4	84.0	Anse au bout de la Praire
+
+Camera
+camera_position: 399942.8* 6660138.1* 91.2*
+camera_position_tolerances: 100 100 100
+camera_angles: 139.83* -0.26* 0.18*
+camera_angles_tolerance: 30 10 5
+camera_sensor_size: 36.00 24.00
+camera_focal: 57.15*
+camera_fov_horiz: 34.96
+camera_fov_vert: 23.72
+camera_equiv_35mm: 57.1
+camera_distortion: 0.0000e+0
