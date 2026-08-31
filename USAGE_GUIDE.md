@@ -1,202 +1,160 @@
-# Position Error Estimation - User Guide
+# PhotoGeo WASM - Quick User Guide
 
 ## What You'll See After Optimization
 
-When you click **"🎯 Optimize Parameters"** and the optimization completes, you'll now see a detailed status message:
+When you click **"🎯 Optimize Parameters"**, the optimization completes and shows:
 
 ```
-Optimization complete! Error: 0.45 px | Position: ±0.25m (X/Y) ±0.38m (Z) | Improved 87.3%
+Optimization complete! Error: 0.45 px | Position: ±2.5m (X/Y) ±3.8m (Z) | Improved 87%
 ```
 
-## Breaking Down the Status Message
+## What This Means
 
 ### 📊 Error: 0.45 px
-- **What it means**: Average distance between observed and predicted point locations in the image
-- **Units**: Pixels
-- **Interpretation**: 
-  - < 0.5 px = Excellent optimization
-  - 0.5 - 1.5 px = Good optimization
-  - > 2 px = May need better initial parameters
+- **Average pixel mismatch** in your image
+- Basically: how well the points line up
+- **Good result**: < 1.5 px
+- **OK result**: 1.5 - 3 px  
+- **Problem**: > 3 px (check your setup)
 
-### 📍 Position: ±0.25m (X/Y)
-- **What it means**: Horizontal position uncertainty in Lambert93 coordinates
-- **Units**: Meters (X and Y components)
-- **Interpretation**: Your camera position is accurate to within ±0.25 meters horizontally
-- **Depends on**:
-  - Distance to control points
-  - Focal length
-  - Image resolution
-  - Sensor size
+### 📍 Position: ±2.5m (X/Y) 
+- **Horizontal accuracy** (realistic estimate)
+- You're accurate to **within a few meters** horizontally
+- Good enough for most practical uses
+- Don't expect sub-meter precision from this tool
 
-### 📏 ±0.38m (Z)
-- **What it means**: Altitude/elevation position uncertainty
-- **Units**: Meters
-- **Interpretation**: Your camera altitude is accurate to within ±0.38 meters vertically
-- **Usually larger than X/Y** because altitude is more sensitive to small angle errors
+### 📏 ±3.8m (Z)
+- **Altitude/height accuracy**
+- Altitude is harder to estimate precisely
+- Plan for **a few meters of uncertainty** vertically
+- This is normal and expected
 
-### 📈 Improved 87.3%
-- **What it means**: Reduction in reprojection error from initial to optimized state
-- **Calculation**: (initial_error - final_error) / initial_error × 100%
-- **Interpretation**:
-  - > 80% = Excellent improvement
-  - 50-80% = Good improvement
-  - < 50% = Poor improvement (check initial parameters)
+### 📈 Improved 87%
+- **How much better** after optimization
+- Reduction from initial error
+- > 50% = Good improvement
+- < 30% = Maybe your initial guess was already decent
 
-## Example Scenarios
+## Realistic Examples
 
 ### ✅ Good Result
 ```
-Optimization complete! Error: 0.35 px | Position: ±0.15m (X/Y) ±0.22m (Z) | Improved 92%
+Optimization complete! Error: 0.6 px | Position: ±1.5m (X/Y) ±2.2m (Z) | Improved 76%
 ```
-- Low pixel error
-- Sub-meter accuracy
-- High confidence in results
+- Points match reasonably well
+- Accurate to a few meters
+- Solid practical result
 
-### ⚠️ Moderate Result
+### ⚠️ Acceptable Result  
 ```
-Optimization complete! Error: 1.2 px | Position: ±0.80m (X/Y) ±1.10m (Z) | Improved 65%
+Optimization complete! Error: 1.8 px | Position: ±3m (X/Y) ±4.5m (Z) | Improved 60%
 ```
-- Acceptable pixel error
-- Meter-level accuracy
-- Moderate confidence
+- Moderate accuracy
+- Within 5 meters likely
+- OK for rough surveys
 
-### ❌ Poor Result
+### ❌ Not Great
 ```
-Optimization complete! Error: 3.5 px | Position: ±2.40m (X/Y) ±3.20m (Z) | Improved 25%
+Optimization complete! Error: 4+ px | Position: ±6m (X/Y) ±9m (Z) | Improved 20%
 ```
-- High pixel error
-- Multi-meter uncertainty
-- Low confidence - check your setup
+- Poor alignment
+- Large error margin
+- Check your initial camera position and control points
 
-## How to Improve Results
+## Getting Better Results
 
-### 1. **More Control Points**
-- Use at least 5-10 points
-- Spread them across the entire image
-- Ensures better camera parameter estimation
+### 1. **Start with good initial position**
+- Use GPS if you have it (±100m is fine)
+- If not, make your best guess
+- The better your starting point, the better the result
 
-### 2. **Better Initial Camera Position**
-- Start with accurate GPS coordinates (±100m)
-- Use known reference points
-- Rough initial position matters
+### 2. **Use enough control points**
+- Minimum: 4-5 points
+- Better: 8-10 points
+- Spread them **across the whole image**, not clustered
 
-### 3. **Accurate Camera Calibration**
-- Verify focal length (use EXIF or camera specs)
-- Check sensor size (not image size!)
-- Ensure correct camera model
+### 3. **Verify your camera info**
+- Focal length (from EXIF or specs)
+- Sensor dimensions (not image size!)
+- Image resolution
 
-### 4. **High-Quality Image Annotations**
-- Click precisely on point centers
-- Avoid image edges where distortion is highest
-- Use high-resolution images if possible
+### 4. **Click carefully on points**
+- Be consistent - click the same spot each time
+- Use distinctive features (corners, edges, etc.)
+- Avoid reflections and fuzzy areas
 
-### 5. **Better Control Point Distribution**
-- Points should form a triangle or larger polygon
-- Avoid all points in a line
-- Use points at different distances if possible
+### 5. **Point geometry matters**
+- Points should form a pattern, not a line
+- Mix near and far points if possible
+- Spread across entire image helps
 
-## Understanding Position Error
+## Typical Accuracy (Realistic)
 
-### When position error seems too large...
-1. **Check your scale**: Error is in meters. A ±2m uncertainty might be acceptable for a 500m survey.
-2. **Consider distance**: Errors scale with distance to camera. Farther objects = larger uncertainty.
-3. **Review control points**: Are they accurately placed? Are they well-distributed?
+This is a **JavaScript browser tool**, not professional photogrammetry software. Expect:
 
-### When position error seems too small...
-1. **1cm minimum**: Error is floored at 1cm to prevent unrealistic estimates.
-2. **Very close range**: Close-range photogrammetry (< 50m) naturally has lower error.
-3. **High resolution**: High image resolution reduces per-pixel error.
+| Scenario | Expected Accuracy | Notes |
+|---|---|---|
+| Close building shots (10-30m) | ±1-3m | Easiest case |
+| Aerial survey (100-300m) | ±3-10m | Altitude is harder |
+| Landscape/distance (500m+) | ±5-20m | Thin margin of error |
 
-## Typical Accuracy by Application
-
-| Application | Distance | Expected Error | Notes |
-|---|---|---|---|
-| Aerial Survey | 100-500m | ±0.5-2m | Depends on altitude |
-| Building Documentation | 10-50m | ±0.1-0.5m | Close-range precision |
-| Street-Level Photos | 5-20m | ±0.05-0.2m | Very high accuracy possible |
-| Landscape Photography | 50-1000m | ±1-5m | Long baseline increases error |
-
-## Advanced: Interpreting GSD
-
-The error estimation uses **Ground Sample Distance (GSD)**, which represents how many millimeters each image pixel represents in the real world.
-
-Example:
-- High-altitude aerial: 100 mm/pixel (each pixel represents 10cm on ground)
-- Close-range building: 2 mm/pixel (each pixel represents 2mm on surface)
-- Street-level: 1-5 mm/pixel
-
-**Smaller GSD = Better accuracy at pixel level = Lower position error**
-
-## Tips for Consistent Results
-
-### ✅ Do This
-- Use the same camera for all images
-- Keep consistent zoom level
-- Place control points on distinct, natural features
-- Use multiple images from different angles
-- Verify control point coordinates before optimization
-
-### ❌ Don't Do This
-- Mix different camera focal lengths
-- Zoom in and out between shots
-- Place points on edges or reflective surfaces
-- Use only a few closely-spaced points
-- Trust coordinates without verification
+**Key point**: A few meters of error is **success** for this tool!
 
 ## Troubleshooting
 
-### Very High Error After Optimization
-**Possible causes:**
-- Wrong focal length
-- Wrong sensor size
-- Wrong image resolution
-- Bad initial camera position (>1000m away)
-- Poor control point distribution
-- Control points too close together
+### Points don't align well (high pixel error)
+- Make sure you're clicking on the SAME spot each time
+- Use distinctive features (corners, marked points)
+- Check that your control points are at the location you think they are
+- Add more control points
 
-**Solution:**
-- Double-check camera parameters
-- Verify control point accuracy
-- Use more points spread across image
-- Start with better initial position estimate
+### Position error seems very large
+- This is **normal** for a JavaScript tool
+- A few meters of error is expected
+- Use results as a rough estimate, not precise coordinates
+- For professional work, use dedicated photogrammetry software
 
-### Minimal Error Reduction (<30%)
-**Possible causes:**
-- Initial camera parameters already accurate
-- Control points have errors
-- Too few control points (minimum 3, better 5+)
-- Points all in one region of image
+### Only small improvement (<30%)
+- Your initial position might already be close
+- Check if you have enough control points (minimum 5)
+- Verify control point accuracy - one bad point ruins it
+- Spread points more across the image
 
-**Solution:**
-- Check if initial error was already small
-- Verify control point accuracy
-- Add more points across full image
-- Spread points more evenly
+### Optimization doesn't change anything
+- All parameters might already be optimized
+- Check: are you actually selecting parameters to optimize (checkboxes)?
+- Try starting with a worse initial position on purpose
 
-### Position Error Seems Unrealistic
-**Possible causes:**
-- Unusually high/low focal length
-- Unusual sensor size (verify against specs)
-- Very long baseline to control points
-- Extreme camera angles
+## What This Tool Is Good For
 
-**Solution:**
-- Verify camera intrinsics
-- Check point distance calculations
-- Review camera angles (tilt, azimuth, roll)
-- Consult camera specifications
+✅ **Quick rough positioning** from photos  
+✅ **Ballpark camera location** estimates  
+✅ **Relative measurements** between points  
+✅ **No-backend alternative** to heavy software  
+✅ **Learning photogrammetry** basics  
 
-## Next Steps
+## What This Tool Is NOT
 
-1. **Export Results**: Download optimized `.txt` file
-2. **Check EXIF**: If available, embed optimized parameters in image EXIF
-3. **Use in GIS**: Import optimized coordinates into mapping software
-4. **Compare**: Compare results with ground truth if available
-5. **Iterate**: Refine with additional control points if needed
+❌ Professional survey-grade accuracy  
+❌ Sub-meter precision  
+❌ Replacing licensed photogrammetry software  
+❌ Production mapping systems  
 
-## For More Details
+---
 
-See:
-- `ERROR_ESTIMATION.md` - Technical details of error calculation
-- `IMPLEMENTATION_SUMMARY.md` - Implementation details
-- `README.md` - General PhotoGeo documentation
+## Quick Checklist
+
+Before optimizing:
+- [ ] Loaded an image
+- [ ] Set reasonable initial camera position (GPS or guess)
+- [ ] Entered camera focal length  
+- [ ] Entered sensor size (not image size!)
+- [ ] Clicked 5+ control points on the image
+- [ ] Checked which parameters to optimize
+- [ ] Confirmed control point coordinates are reasonable
+
+After optimizing:
+- [ ] Check pixel error is < 3 px (good) or < 5 px (acceptable)
+- [ ] Position error in few meters = success
+- [ ] Download results if happy
+- [ ] Remember: these are estimates, not precise measurements
