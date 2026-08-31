@@ -1,0 +1,44 @@
+# Build artifacts
+Annotator.app/
+*.ffs_db
+
+# Temporary files
+test*.html
+import_database.html
+build_mac_app.sh
+start.bat
+start.sh
+
+# Old/backup code
+annotator_old.js
+*_old.js
+
+# Development data
+Database\ Boutin.json
+Database\ empty.json
+photogeo\ Chamonix\ database_*.json
+data/sample.txt
+
+# Documentation backups
+CHANGES.md
+PROGRESS.md
+REFACTORING_*.md
+IMPLEMENTATION_SUMMARY.md
+ANNOTATOR_README.md
+README_MAC_APP.md
+PACKAGE_INFO.md
+START.md
+
+# Node modules
+node_modules/
+npm-debug.log*
+
+# System files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
