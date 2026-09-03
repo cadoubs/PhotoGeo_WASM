@@ -236,17 +236,18 @@ export async function runOptimization(
             document.getElementById('optPos1')?.checked || false,
             document.getElementById('optPos2')?.checked || false
         ];
-        // Write optimized Lambert coordinates back into hidden `camPos` string
-        // IMPORTANT: Only update coordinates that were actually optimized. Keep non-optimized ones unchanged.
+        const hiddenPosOptimizable = Camera.getHiddenPositionOptimizableFlags(posOptimizable, State.coordinateSystem);
+        // Write optimized Lambert coordinates back into hidden `camPos` string.
+        // IMPORTANT: The visible Lat/Lon checkboxes are reversed relative to the hidden Lambert X/Y order in lat/lon mode.
         try {
             const posEl = document.getElementById('camPos');
             if (posEl && cam && cam.position) {
                 const currentParts = posEl.value.split(/\s+/).map(v => parseFloat(v.replace('*', '')));
-                const newX = posOptimizable[0] ? cam.position.x.toFixed(1) : (currentParts[0] || 0).toFixed(1);
-                const newY = posOptimizable[1] ? cam.position.y.toFixed(1) : (currentParts[1] || 0).toFixed(1);
-                const newZ = posOptimizable[2] ? cam.position.z.toFixed(1) : (currentParts[2] || 0).toFixed(1);
-                posEl.value = `${newX}${posOptimizable[0] ? '*' : ''} ${newY}${posOptimizable[1] ? '*' : ''} ${newZ}${posOptimizable[2] ? '*' : ''}`;
-                try { console.debug('OPT: Updated position - X optimized:', posOptimizable[0], 'Y optimized:', posOptimizable[1], 'Z optimized:', posOptimizable[2]); } catch (e) {}
+                const newX = hiddenPosOptimizable[0] ? cam.position.x.toFixed(1) : (currentParts[0] || 0).toFixed(1);
+                const newY = hiddenPosOptimizable[1] ? cam.position.y.toFixed(1) : (currentParts[1] || 0).toFixed(1);
+                const newZ = hiddenPosOptimizable[2] ? cam.position.z.toFixed(1) : (currentParts[2] || 0).toFixed(1);
+                posEl.value = `${newX}${hiddenPosOptimizable[0] ? '*' : ''} ${newY}${hiddenPosOptimizable[1] ? '*' : ''} ${newZ}${hiddenPosOptimizable[2] ? '*' : ''}`;
+                try { console.debug('OPT: Updated position - hidden X optimized:', hiddenPosOptimizable[0], 'hidden Y optimized:', hiddenPosOptimizable[1], 'Z optimized:', hiddenPosOptimizable[2]); } catch (e) {}
             }
         } catch (e) { console.debug('OPT: failed to write camPos', e); }
 

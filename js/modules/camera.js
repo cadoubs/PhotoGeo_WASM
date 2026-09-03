@@ -6,6 +6,22 @@
 import { lambert93ToGeodetic, geodeticToLambert93 } from '../../src/geodesy.js';
 import * as State from './state.js';
 
+export function getHiddenPositionOptimizableFlags(visibleFlags, coordinateSystem = State.coordinateSystem) {
+    const flags = [Boolean(visibleFlags[0]), Boolean(visibleFlags[1]), Boolean(visibleFlags[2])];
+    if (coordinateSystem === 'latlon') {
+        return [flags[1], flags[0], flags[2]];
+    }
+    return flags;
+}
+
+export function getVisiblePositionOptimizableFlags(hiddenFlags, coordinateSystem = State.coordinateSystem) {
+    const flags = [Boolean(hiddenFlags[0]), Boolean(hiddenFlags[1]), Boolean(hiddenFlags[2])];
+    if (coordinateSystem === 'latlon') {
+        return [flags[1], flags[0], flags[2]];
+    }
+    return flags;
+}
+
 // Get camera position as string with asterisks based on checkboxes
 export function getCameraPositionString() {
     const x = parseFloat(document.getElementById('camPosX').value).toFixed(3);
@@ -14,7 +30,8 @@ export function getCameraPositionString() {
     const opt0 = document.getElementById('optPos0').checked;
     const opt1 = document.getElementById('optPos1').checked;
     const opt2 = document.getElementById('optPos2').checked;
-    return `${x}${opt0?'*':''} ${y}${opt1?'*':''} ${z}${opt2?'*':''}`;
+    const hiddenFlags = getHiddenPositionOptimizableFlags([opt0, opt1, opt2], State.coordinateSystem);
+    return `${x}${hiddenFlags[0]?'*':''} ${y}${hiddenFlags[1]?'*':''} ${z}${hiddenFlags[2]?'*':''}`;
 }
 
 // Set camera position from string (with asterisks)
@@ -44,9 +61,20 @@ export function setCameraPositionString(str) {
             document.getElementById('camPosY').value = y.toFixed(1);
             document.getElementById('camPosZ').value = z.toFixed(1);
         }
-        const _optPos0 = document.getElementById('optPos0'); if (_optPos0) _optPos0.checked = parts[0].endsWith('*');
-        const _optPos1 = document.getElementById('optPos1'); if (_optPos1) _optPos1.checked = parts[1].endsWith('*');
-        const _optPos2 = document.getElementById('optPos2'); if (_optPos2) _optPos2.checked = parts[2].endsWith('*');
+        // In lat/lon mode, the hidden Lambert string is intentionally stored as:
+        // [LambertX (lon), LambertY (lat), Z]. The visible checkboxes are ordered as [Lat, Lon, Z].
+        // So the internal star on LambertY must map back to optPos0 (Lat), and the star on LambertX must map back to optPos1 (Lon).
+        const _optPos0 = document.getElementById('optPos0');
+        const _optPos1 = document.getElementById('optPos1');
+        const _optPos2 = document.getElementById('optPos2');
+        if (State.coordinateSystem === 'latlon') {
+            if (_optPos0) _optPos0.checked = parts[1].endsWith('*');
+            if (_optPos1) _optPos1.checked = parts[0].endsWith('*');
+        } else {
+            if (_optPos0) _optPos0.checked = parts[0].endsWith('*');
+            if (_optPos1) _optPos1.checked = parts[1].endsWith('*');
+        }
+        if (_optPos2) _optPos2.checked = parts[2].endsWith('*');
         // Ensure master "toggleAllPos" reflects the individual checkboxes' state
         try {
             const masterToggle = document.getElementById('toggleAllPos');
@@ -279,8 +307,8 @@ export function syncToHiddenFields() {
                 lambertX = lam.x;
                 lambertY = lam.y;
                 lambertZ = z;
-                // Swap opt0/opt1 because opt0=Lat maps to LambertY, opt1=Lon maps to LambertX
-                const posStr = `${lambertX.toFixed(3)}${opt1 ? '*' : ''} ${lambertY.toFixed(3)}${opt0 ? '*' : ''} ${lambertZ.toFixed(3)}${opt2 ? '*' : ''}`;
+                const hiddenFlags = getHiddenPositionOptimizableFlags([opt0, opt1, opt2], State.coordinateSystem);
+                const posStr = `${lambertX.toFixed(3)}${hiddenFlags[0] ? '*' : ''} ${lambertY.toFixed(3)}${hiddenFlags[1] ? '*' : ''} ${lambertZ.toFixed(3)}${hiddenFlags[2] ? '*' : ''}`;
                 document.getElementById('camPos').value = posStr;
                         try { console.debug('DEBUG syncToHiddenFields -> camPos (hidden):', posStr, 'visibleX/Y/Z:', {x: document.getElementById('camPosX').value, y: document.getElementById('camPosY').value, z: document.getElementById('camPosZ').value}); } catch(e){}
             }

@@ -12,6 +12,30 @@ import { calculateReprojectionError, projectPoint } from './projections.js';
  * @param {Object} options - Optimization options
  * @returns {Object} {camera, error, iterations}
  */
+export function calculateOptimizationCost(points, camera, imageSize) {
+    const reprojectionError = calculateReprojectionError(points, camera, imageSize);
+    let behindCameraCount = 0;
+
+    for (const point of points) {
+        const projected = projectPoint(
+            { x: point.x_world, y: point.y_world, z: point.z_world },
+            camera,
+            imageSize
+        );
+
+        if (!projected) {
+            behindCameraCount++;
+        }
+    }
+
+    if (behindCameraCount > 0) {
+        const barrierPenalty = 1e6 * behindCameraCount;
+        return Number.isFinite(reprojectionError) ? reprojectionError + barrierPenalty : barrierPenalty;
+    }
+
+    return reprojectionError;
+}
+
 export function optimizeCamera(points, initialCamera, imageSize, options = {}) {
     const {
         maxIterations = 100,
@@ -23,7 +47,7 @@ export function optimizeCamera(points, initialCamera, imageSize, options = {}) {
     let camera = JSON.parse(JSON.stringify(initialCamera)); // Deep copy
     
     // Calculate initial error to adapt lambda
-    let initialError = calculateReprojectionError(points, camera, imageSize);
+    let initialError = calculateOptimizationCost(points, camera, imageSize);
     
     // Adaptive lambda: start higher if initial error is large (helps convergence from bad initial values)
     let lambda_current = initialError > 200 ? lambda * 10 : (initialError > 100 ? lambda * 5 : lambda);
@@ -91,7 +115,7 @@ export function optimizeCamera(points, initialCamera, imageSize, options = {}) {
         newCamera = applyParameterBounds(newCamera, initialValues, tolerances, verbose);
         
         // Calculate new error
-        const newError = calculateReprojectionError(points, newCamera, imageSize);
+        const newError = calculateOptimizationCost(points, newCamera, imageSize);
         
         if (newError < bestError) {
             // Accept step
