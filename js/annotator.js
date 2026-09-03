@@ -68,6 +68,10 @@ const state = {
     set cameraMarker(val) { State.setCameraMarker(val); },
     get fovCone() { return State.fovCone; },
     set fovCone(val) { State.setFOVCone(val); },
+    get errorCircle() { return State.errorCircle; },
+    set errorCircle(val) { State.setErrorCircle(val); },
+    get positionErrorXY() { return State.positionErrorXY; },
+    set positionErrorXY(val) { State.setPositionErrorXY(val); },
     get mapViewInitialized() { return State.mapViewInitialized; },
     set mapViewInitialized(val) { State.setMapViewInitialized(val); },
     // mapOffset removed
@@ -211,6 +215,13 @@ async function runOptimization() {
         projectCurrentPoints,
         autoSaveCurrentImage
     );
+    try {
+        if (state.map) state.map.stop(); // cancel any ongoing pan/zoom animation
+        const ms = parseInt(localStorage.getItem('photogeo_magnifierState') || '0', 10);
+        if (ms === 0) Map.zoomToAllAndCamera(state, lambert93ToGeodetic);
+        else if (ms === 1) Map.zoomToSelectedAndCamera(state, lambert93ToGeodetic);
+        else Map.zoomToCamera(state);
+    } catch (e) {}
 }
 
 function loadImage(file) {
@@ -354,6 +365,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 optPos0.checked = toggleAllPos.checked;
                 optPos1.checked = toggleAllPos.checked;
                 optPos2.checked = toggleAllPos.checked;
+                // Programmatic .checked= doesn't fire 'change' events, so sync hidden fields manually
+                Camera.syncToHiddenFields();
             });
              
             // Update master checkbox when individual checkboxes change
@@ -668,42 +681,39 @@ document.addEventListener('DOMContentLoaded', async () => {
             
             const files = e.dataTransfer.files;
             if (files && files.length > 0) {
-                // Process .txt files only
-                for (let file of files) {
-                    if (file.type === 'text/plain' || file.name.endsWith('.txt')) {
-                        const reader = new FileReader();
-                        reader.onload = (event) => {
-                            try {
-                                const content = event.target.result;
-                                // Use the same pattern as the file input handler
-                                IO.parseTxtFile(
-                                    content,
-                                    file.name,
-                                    state,
-                                    Database.saveDatabase,
-                                    Camera.syncFromHiddenFields,
-                                    lambert93ToGeodetic,
-                                    geodeticToLambert93
-                                );
-                                
-                                updatePointsList();
-                                updateMap();
-                                draw();
-                                
-                                // Auto-save after loading .txt file
-                                autoSaveCurrentImage();
-                                
-                                state.statusMessage.textContent = `✅ Loaded .txt file: ${file.name}`;
-                                state.statusMessage.className = 'success';
-                            } catch (error) {
-                                console.error('Error parsing .txt file:', error);
-                                state.statusMessage.textContent = `❌ Error parsing .txt file: ${error.message}`;
-                                state.statusMessage.className = 'error';
-                            }
-                        };
-                        reader.readAsText(file);
-                        break; // Process only the first .txt file
-                    }
+                const file = files[0];
+                if (file.type.startsWith('image/')) {
+                    loadImage(file);
+                } else if (file.type === 'text/plain' || file.name.endsWith('.txt')) {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        try {
+                            const content = event.target.result;
+                            IO.parseTxtFile(
+                                content,
+                                file.name,
+                                state,
+                                Database.saveDatabase,
+                                Camera.syncFromHiddenFields,
+                                lambert93ToGeodetic,
+                                geodeticToLambert93
+                            );
+                            updatePointsList();
+                            updateMap();
+                            draw();
+                            autoSaveCurrentImage();
+                            state.statusMessage.textContent = `✅ Loaded .txt file: ${file.name}`;
+                            state.statusMessage.className = 'success';
+                        } catch (error) {
+                            console.error('Error parsing .txt file:', error);
+                            state.statusMessage.textContent = `❌ Error parsing .txt file: ${error.message}`;
+                            state.statusMessage.className = 'error';
+                        }
+                    };
+                    reader.readAsText(file);
+                } else {
+                    state.statusMessage.textContent = 'Please drop an image or .txt file';
+                    state.statusMessage.className = 'error';
                 }
             }
         });
@@ -743,6 +753,25 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         });
     }
+
+    const exportImageWithPointsBtn = document.getElementById('exportImageWithPointsBtn');
+    if (exportImageWithPointsBtn) {
+        exportImageWithPointsBtn.addEventListener('click', () => {
+            if (!state.currentImage) {
+                state.statusMessage.textContent = 'No image loaded to export';
+                state.statusMessage.className = 'error';
+                return;
+            }
+            const success = Canvas.exportImageWithPointsAsJpg();
+            if (success) {
+                state.statusMessage.textContent = '✅ Image with points exported as JPG';
+                state.statusMessage.className = 'success';
+            } else {
+                state.statusMessage.textContent = '❌ Failed to export image with points';
+                state.statusMessage.className = 'error';
+            }
+        });
+    }
     
     const exportDbBtn = UI.getExportDbBtn();
     if (exportDbBtn) {
@@ -775,26 +804,32 @@ document.addEventListener('DOMContentLoaded', async () => {
     const txtFileInput = document.getElementById('txtFileInput');
     if (txtFileInput) {
         txtFileInput.addEventListener('change', (e) => {
-            IO.handleTxtFileLoad(
-                e,
-                (content, filename) => {
-                    IO.parseTxtFile(
-                        content,
-                        filename,
-                        state,
-                        Database.saveDatabase,
-                        Camera.syncFromHiddenFields,
-                        lambert93ToGeodetic,
-                        geodeticToLambert93
-                    );
-                    // Auto-save after loading .txt file
-                    autoSaveCurrentImage();
-                },
-                updatePointsList,
-                updateMap,
-                draw,
-                state.statusMessage
-            );
+            const file = e.target.files[0];
+            if (!file) return;
+            if (file.type.startsWith('image/')) {
+                loadImage(file);
+            } else {
+                IO.handleTxtFileLoad(
+                    e,
+                    (content, filename) => {
+                        IO.parseTxtFile(
+                            content,
+                            filename,
+                            state,
+                            Database.saveDatabase,
+                            Camera.syncFromHiddenFields,
+                            lambert93ToGeodetic,
+                            geodeticToLambert93
+                        );
+                        autoSaveCurrentImage();
+                    },
+                    updatePointsList,
+                    updateMap,
+                    draw,
+                    state.statusMessage
+                );
+            }
+            e.target.value = '';
         });
     }
     
@@ -828,7 +863,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     const showProjectedCheckbox = UI.getShowProjectedCheckbox();
     if (showProjectedCheckbox) {
-        showProjectedCheckbox.addEventListener('change', draw);
+        const _savedShowProjected = localStorage.getItem('photogeo_showProjected');
+        if (_savedShowProjected !== null) showProjectedCheckbox.checked = _savedShowProjected === 'true';
+        showProjectedCheckbox.addEventListener('change', () => {
+            try { localStorage.setItem('photogeo_showProjected', showProjectedCheckbox.checked.toString()); } catch (e) {}
+            draw();
+            Map.drawFOVCone(state, lambert93ToGeodetic);
+        });
     }
     
     // Setup camera parameter change handlers
@@ -903,17 +944,17 @@ document.addEventListener('DOMContentLoaded', async () => {
             Canvas.draw();
         });
     }
-    // Auto Altitude toggle: persist preference and initialize
-    const autoAltitudeCheckbox = document.getElementById('autoAltitudeCheckbox');
-    if (autoAltitudeCheckbox) {
+    // Grounded toggle: persist preference and initialize
+    const groundedCheckbox = document.getElementById('groundedCheckbox');
+    if (groundedCheckbox) {
         // Load saved preference (default: false)
         try {
-            const savedAutoAlt = localStorage.getItem('photogeo_autoAltitude');
-            if (savedAutoAlt !== null) autoAltitudeCheckbox.checked = (savedAutoAlt === 'true');
+            const savedGrounded = localStorage.getItem('photogeo_grounded');
+            if (savedGrounded !== null) groundedCheckbox.checked = (savedGrounded === 'true');
         } catch (e) { /* ignore localStorage errors */ }
 
-        autoAltitudeCheckbox.addEventListener('change', () => {
-            try { localStorage.setItem('photogeo_autoAltitude', autoAltitudeCheckbox.checked.toString()); } catch (e) {}
+        groundedCheckbox.addEventListener('change', () => {
+            try { localStorage.setItem('photogeo_grounded', groundedCheckbox.checked.toString()); } catch (e) {}
         });
     }
     // Show pixel reprojection distances option
@@ -1180,7 +1221,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                         // Recompute camera angles from added points (legacy algorithm)
                         try {
                             const camVal = document.getElementById('camPos')?.value || '';
-                            const angles = Modals.estimateCameraAngles(camVal, state.addedPoints);
+                            const angles = Modals.estimateCameraAngles(camVal, state.addedPoints, [
+                                state.currentImage?.width || 2000,
+                                state.currentImage?.height || 1500
+                            ]);
                             if (angles) {
                                 const angField = document.getElementById('camAng');
                                 const angTolField = document.getElementById('camAngTol');

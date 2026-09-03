@@ -16,10 +16,15 @@ export async function projectCurrentPoints(generateTxtFileFunc, drawFunc) {
     try {
         const camera = {
             position: document.getElementById('camPos').value,
+            position_tolerances: document.getElementById('camPosTol').value,
             angles: document.getElementById('camAng').value,
+            angles_tolerance: document.getElementById('camAngTol').value,
             sensor_size: document.getElementById('camSensor').value,
-            focal: document.getElementById('camFocal').value
+            focal: document.getElementById('camFocal').value,
+            focal_tolerance: document.getElementById('camFocalTol').value,
+            distortion: document.getElementById('camDist').value
         };
+        console.log('[projectCurrentPoints] camAng:', camera.angles);
         
         const txtContent = generateTxtFileFunc({ points: State.addedPoints, camera });
         const imageSize = [State.currentImage.width, State.currentImage.height];
@@ -95,30 +100,41 @@ export async function projectSinglePoint(point, generateTxtFileFunc) {
 }
 
 // Estimate camera angles based on camera position and added points
-export function estimateCameraAngles(cameraPos) {
+export function estimateCameraAngles(cameraPos, imageSize = null) {
     const camParts = cameraPos.split(/\s+/).map(v => parseFloat(v.replace('*', '')));
     if (camParts.length !== 3) return null;
 
     const [cx, cy, cz] = camParts;
 
-    // Build point list: prefer selected/added points; if none, fall back to database points
+    // Build point list: prefer selected/added points; if none, fall back to database points.
     let pointsToUse = [];
     if (State.addedPoints && State.addedPoints.length > 0) {
-        pointsToUse = State.addedPoints.map(p => ({ x: p.x_world, y: p.y_world, z: p.z_world }));
+        pointsToUse = State.addedPoints.map(p => ({
+            x: p.x_world,
+            y: p.y_world,
+            z: p.z_world,
+            x_img: p.x_img,
+            y_img: p.y_img
+        }));
     } else if (State.pointsDatabase) {
         pointsToUse = Object.values(State.pointsDatabase).map(p => ({ x: p.x, y: p.y, z: p.z }));
     }
 
     if (!pointsToUse || pointsToUse.length === 0) return null;
 
-    // Calculate centroid of chosen points with valid world coordinates
     let sumX = 0, sumY = 0, sumZ = 0, count = 0;
+    let sumImgX = 0, sumImgY = 0, countImg = 0;
     for (const p of pointsToUse) {
-        if (p && p.x != null && p.y != null && p.z != null && Number.isFinite(p.x) && Number.isFinite(p.y)) {
+        if (p && p.x != null && p.y != null && p.z != null && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z)) {
             sumX += p.x;
             sumY += p.y;
             sumZ += (p.z != null ? p.z : 0);
             count++;
+        }
+        if (p && p.x_img != null && p.y_img != null && Number.isFinite(p.x_img) && Number.isFinite(p.y_img)) {
+            sumImgX += p.x_img;
+            sumImgY += p.y_img;
+            countImg++;
         }
     }
 
@@ -127,24 +143,32 @@ export function estimateCameraAngles(cameraPos) {
     const avgX = sumX / count;
     const avgY = sumY / count;
     const avgZ = sumZ / count;
-    
-    // Vector from camera to centroid
-    const dx = avgX - cx;
-    const dy = avgY - cy;
-    const dz = avgZ - cz;
-    
-    // Azimuth: angle from North (Y axis)
-    const mathAngle = Math.atan2(dy, dx) * 180 / Math.PI;
-    let azimuth = 90 - mathAngle;
-    
-    // Normalize to -180..180
-    while (azimuth > 180) azimuth -= 360;
-    while (azimuth < -180) azimuth += 360;
-    
-    // Tilt: angle from horizontal
+    const imgW = Number.isFinite(imageSize?.[0]) ? imageSize[0] : 2000;
+    const imgH = Number.isFinite(imageSize?.[1]) ? imageSize[1] : 1500;
+    const avgImgX = countImg > 0 ? sumImgX / countImg : imgW / 2;
+    const avgImgY = countImg > 0 ? sumImgY / countImg : imgH / 2;
+    const imgCenterX = imgW / 2;
+    const imgCenterY = imgH / 2;
+    const screenOffsetX = avgImgX - imgCenterX;
+    const screenOffsetY = avgImgY - imgCenterY;
+
+    const dxBase = avgX - cx;
+    const dyBase = avgY - cy;
+    const dzBase = avgZ - cz;
+    const baseDist = Math.hypot(dxBase, dyBase, dzBase) || 1;
+    const targetX = avgX + (screenOffsetX / Math.max(imgW, 1)) * baseDist * 1.5;
+    const targetY = avgY - (screenOffsetY / Math.max(imgH, 1)) * baseDist * 1.5;
+    const targetZ = avgZ;
+
+    const dx = targetX - cx;
+    const dy = targetY - cy;
+    const dz = targetZ - cz;
     const dist2d = Math.sqrt(dx * dx + dy * dy);
-    const tilt = Math.atan2(dz, dist2d) * 180 / Math.PI;
-    
+
+    let azimuth = Math.atan2(dx, dy) * 180 / Math.PI;
+    azimuth = ((azimuth + 540) % 360) - 180;
+    const tilt = Math.atan2(dz, dist2d || 1e-4) * 180 / Math.PI;
+
     return {
         azimuth: azimuth.toFixed(1),
         tilt: tilt.toFixed(1),

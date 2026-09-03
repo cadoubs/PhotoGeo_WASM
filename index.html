@@ -30,10 +30,10 @@
                     
                     <div id="filenameDisplay" class="filename-display">
                         <span id="currentFilename">← Drop image file on canvas</span>
-                        <label for="txtFileInput" class="load-txt-btn" id="txtDropZone" title="Load .txt file - click or drag & drop">
-                            📄 Load .txt
+                        <label for="txtFileInput" class="load-txt-btn" id="txtDropZone" title="Load image or .txt file - click or drag & drop">
+                            📂 Load
                         </label>
-                        <input type="file" id="txtFileInput" accept=".txt" style="display: none;">
+                        <input type="file" id="txtFileInput" accept="image/*,.txt" style="display: none;">
                     </div>
                     
                     <hr class="section-separator">
@@ -67,7 +67,15 @@
                                         <td></td>
                                         <td><input type="number" id="camPosX" value="0" step="0.1"></td>
                                         <td><input type="number" id="camPosY" value="0" step="0.1"></td>
-                                        <td><input type="number" id="camPosZ" value="0" step="0.1"></td>
+                                        <td>
+                                            <div style="display: flex; gap: 6px; align-items: center;">
+                                                <input type="number" id="camPosZ" value="0" step="0.1" style="flex: 1;">
+                                                <label style="display: flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; font-size: 12px;" title="Lock camera to terrain surface">
+                                                    <input type="checkbox" id="groundedCheckbox" style="cursor: pointer; margin: 0;">
+                                                    <strong>Grounded</strong>
+                                                </label>
+                                            </div>
+                                        </td>
                                     </tr>
                                     <tr>
                                         <td class="row-label">Tol.</td>
@@ -163,9 +171,14 @@
                         <button id="saveExifBtn" class="primary-btn" style="margin-top: 10px; background-color: #007bff;">
                             💾 Save + Export Metadata
                         </button>
-                        <button id="exportCanvasBtn" class="primary-btn" style="margin-top: 10px; background-color: #6f42c1;">
-                            🖼️ Export Canvas (PNG)
-                        </button>
+                        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px;">
+                            <button id="exportCanvasBtn" class="primary-btn" style="background-color: #6f42c1;">
+                                🖼️ Export Canvas
+                            </button>
+                            <button id="exportImageWithPointsBtn" class="primary-btn" style="background-color: #ff8c00;">
+                                🖼️ Export Image with Points
+                            </button>
+                        </div>
                         <div id="statusMessage"></div>
                     </div>
                     <div class="section">
@@ -242,14 +255,6 @@
                     </select>
                     
                     <div style="grid-column: 1 / -1; border-top: 1px solid #ddd; padding-top: 10px; margin-top: 5px;">
-                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                            <input type="checkbox" id="autoAltitudeCheckbox" style="cursor: pointer;">
-                            <strong>Auto Altitude</strong>
-                        </label>
-                        <div style="font-size: 12px; color: #666; margin-top: 4px; margin-left: 24px;">
-                            Automatically adjust altitude when dragging points on map
-                        </div>
-
                         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin-top: 10px;">
                             <input type="checkbox" id="displayAltitudeCheckbox" checked style="cursor: pointer;">
                             <strong>Display of Altitude</strong>

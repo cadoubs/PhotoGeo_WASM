@@ -25,6 +25,7 @@ export {
 
 import * as State from './state.js';
 import * as Coords from './coords.js';
+import { fetchElevation } from './utils.js';
 
 // Module-level state for highlighted markers
 let highlightedMarker = null;
@@ -256,11 +257,18 @@ function updateMap(
         
         drawFOVCone(state, lambert93ToGeodetic);
     }
-    
-    // Auto-zoom to fit all markers on first load
+
+    // On first load, apply the saved magnifier zoom mode instead of always fitting all markers
     if (bounds.length > 0 && !mapViewInitialized) {
-        map.fitBounds(bounds, { padding: [50, 50] });
         state.mapViewInitialized = true;
+        const savedMs = parseInt((typeof localStorage !== 'undefined' ? localStorage.getItem('photogeo_magnifierState') : null) || '0', 10);
+        if (savedMs === 1) {
+            zoomToSelectedAndCamera(state, lambert93ToGeodetic);
+        } else if (savedMs === 2) {
+            zoomToCamera(state);
+        } else {
+            map.fitBounds(bounds, { padding: [50, 50] });
+        }
     }
 }
 
@@ -485,7 +493,7 @@ function createSelectedPointPopup(marker, point, idx, state, saveDatabase, updat
 function createDatabasePointDragHandler(desc, point, state, saveDatabase, updatePointsList, updateMap, draw, projectCurrentPoints, autoSaveCurrentImage, lambert93ToGeodetic, geodeticToLambert93, projectSinglePoint, showMapClickModal, syncFromHiddenFields, estimateCameraAngles, statusMessage) {
     return async function(e) {
         const newPos = e.target.getLatLng();
-        const autoAlt = document.getElementById('autoAltitudeCheckbox')?.checked ?? false;
+        const autoAlt = document.getElementById('groundedCheckbox')?.checked ?? false;
 
         // capture previous values for undo
         const prev = {
@@ -498,19 +506,12 @@ function createDatabasePointDragHandler(desc, point, state, saveDatabase, update
         };
 
         let alt = point.alt || 0;
-        
+
         if (autoAlt) {
-            try {
-                const response = await fetch(`https://api.open-elevation.com/api/v1/lookup?locations=${newPos.lat},${newPos.lng}`);
-                const elevData = await response.json();
-                if (elevData.results && elevData.results.length > 0) {
-                    alt = Math.round(elevData.results[0].elevation);
-                }
-            } catch (error) {
-                console.warn('Error fetching elevation, keeping current altitude:', error);
-            }
+            const terrain = await fetchElevation(newPos.lat, newPos.lng);
+            if (terrain !== null) alt = terrain;
         }
-        
+
         const lambertWithAlt = geodeticToLambert93(newPos.lat, newPos.lng, alt);
         
         state.pointsDatabase[desc] = {
@@ -549,7 +550,7 @@ function createDatabasePointDragHandler(desc, point, state, saveDatabase, update
 function createSelectedPointDragHandler(point, idx, state, saveDatabase, updatePointsList, updateMap, draw, projectCurrentPoints, autoSaveCurrentImage, lambert93ToGeodetic, geodeticToLambert93, projectSinglePoint, showMapClickModal, syncFromHiddenFields, estimateCameraAngles, statusMessage) {
     return async function(e) {
         const newPos = e.target.getLatLng();
-        const autoAlt = document.getElementById('autoAltitudeCheckbox')?.checked ?? false;
+        const autoAlt = document.getElementById('groundedCheckbox')?.checked ?? false;
         
         // capture previous values for undo
         const prev = {
@@ -561,17 +562,10 @@ function createSelectedPointDragHandler(point, idx, state, saveDatabase, updateP
         };
 
         let alt = point.z_world || 0;
-        
+
         if (autoAlt) {
-            try {
-                const response = await fetch(`https://api.open-elevation.com/api/v1/lookup?locations=${newPos.lat},${newPos.lng}`);
-                const elevData = await response.json();
-                if (elevData.results && elevData.results.length > 0) {
-                    alt = Math.round(elevData.results[0].elevation);
-                }
-            } catch (error) {
-                console.warn('Error fetching elevation, keeping current altitude:', error);
-            }
+            const terrain = await fetchElevation(newPos.lat, newPos.lng);
+            if (terrain !== null) alt = terrain;
         }
         
         const lambertWithAlt = geodeticToLambert93(newPos.lat, newPos.lng, alt);
@@ -613,21 +607,13 @@ function createCameraDragHandler(state, syncFromHiddenFields, estimateCameraAngl
     return async function(e) {
         const newPos = e.target.getLatLng();
         
-        // Check Auto Altitude checkbox
-        const autoAltCheckbox = document.getElementById('autoAltitudeCheckbox');
-        const useAutoAlt = autoAltCheckbox?.checked ?? true;
+        // Check Grounded checkbox
+        const autoAlt = document.getElementById('groundedCheckbox')?.checked ?? false;
         // Determine base altitude (use existing cameraAltitude or 0)
         let alt = state.cameraPosition && typeof state.cameraPosition.alt === 'number' ? state.cameraPosition.alt : 0;
-        if (useAutoAlt) {
-            try {
-                const resp = await fetch(`https://api.open-elevation.com/api/v1/lookup?locations=${newPos.lat},${newPos.lng}`);
-                const json = await resp.json();
-                if (json && json.results && json.results.length > 0) {
-                    alt = Math.round(json.results[0].elevation);
-                }
-            } catch (err) {
-                console.warn('Auto altitude fetch failed, using existing alt:', err);
-            }
+        if (autoAlt) {
+            const terrain = await fetchElevation(newPos.lat, newPos.lng);
+            if (terrain !== null) alt = terrain;
         }
 
         // Update camera position
@@ -637,13 +623,46 @@ function createCameraDragHandler(state, syncFromHiddenFields, estimateCameraAngl
         const currentPosStr = document.getElementById('camPos').value;
         const posOptimizable = currentPosStr.split(/\s+/).map(v => v.endsWith('*'));
         
-        document.getElementById('camPos').value = `${lambertWithAlt.x.toFixed(1)}${posOptimizable[0] ? '*' : ''} ${lambertWithAlt.y.toFixed(1)}${posOptimizable[1] ? '*' : ''} ${lambertWithAlt.z.toFixed(1)}${posOptimizable[2] ? '*' : ''}`;
+        // Use higher precision for internal hidden camPos to avoid rounding-induced projection shifts
+        document.getElementById('camPos').value = `${lambertWithAlt.x.toFixed(3)}${posOptimizable[0] ? '*' : ''} ${lambertWithAlt.y.toFixed(3)}${posOptimizable[1] ? '*' : ''} ${lambertWithAlt.z.toFixed(3)}${posOptimizable[2] ? '*' : ''}`;
         syncFromHiddenFields();
+        try { console.debug('DEBUG cameraDrag -> camPos hidden after set:', document.getElementById('camPos').value, 'camPosX/Y/Z visible:', document.getElementById('camPosX').value, document.getElementById('camPosY').value, document.getElementById('camPosZ').value); } catch(e){}
         state.cameraPosition = { lat: newPos.lat, lon: newPos.lng, alt: alt, x: lambertWithAlt.x, y: lambertWithAlt.y, z: lambertWithAlt.z };
         
-        const angles = estimateCameraAngles(document.getElementById('camPos').value, state.addedPoints);
+        const optAng0 = document.getElementById('optAng0')?.checked ?? false;  // Azimuth optimized
+        const optAng1 = document.getElementById('optAng1')?.checked ?? false;  // Tilt optimized
+        const optAng2 = document.getElementById('optAng2')?.checked ?? false;  // Roll optimized
+
+        // Apply centroid-based update per-angle according to the checkbox state.
+        // This keeps fixed/manual angles fixed and only recalculates the angles marked as optimizable.
+        const angles = estimateCameraAngles(document.getElementById('camPos').value, state.addedPoints, [
+            state.currentImage?.width || 2000,
+            state.currentImage?.height || 1500
+        ]);
         if (angles) {
-            document.getElementById('camAng').value = `${angles.azimuth}* ${angles.tilt}* ${angles.roll}*`;
+            const prevAngParts = (document.getElementById('camAng')?.value || '').split(/\s+/);
+            const currentAz = parseFloat((document.getElementById('camAngAz')?.value ?? prevAngParts[0]?.replace('*', '') ?? '0')) || 0;
+            const currentTilt = parseFloat((document.getElementById('camAngTilt')?.value ?? prevAngParts[1]?.replace('*', '') ?? '0')) || 0;
+            const currentRoll = parseFloat((document.getElementById('camAngRoll')?.value ?? prevAngParts[2]?.replace('*', '') ?? '0')) || 0;
+
+            const nextAz = optAng0 ? angles.azimuth : currentAz;
+            const nextTilt = optAng1 ? angles.tilt : currentTilt;
+            const nextRoll = currentRoll;
+
+            const camAngInput = document.getElementById('camAng');
+            if (camAngInput) {
+                camAngInput.value = `${nextAz}${optAng0 ? '*' : ''} ${nextTilt}${optAng1 ? '*' : ''} ${nextRoll}${optAng2 ? '*' : ''}`;
+            }
+
+            const azEl = document.getElementById('camAngAz'); if (azEl) azEl.value = nextAz;
+            const tiltEl = document.getElementById('camAngTilt'); if (tiltEl) tiltEl.value = nextTilt;
+            const rollEl = document.getElementById('camAngRoll'); if (rollEl) rollEl.value = nextRoll;
+
+            try {
+                console.debug(`[cameraDrag] Updated camera angles from centroid look: azimuth=${nextAz.toFixed(1)}${optAng0 ? '*' : ''}, tilt=${nextTilt.toFixed(1)}${optAng1 ? '*' : ''}, roll=${nextRoll.toFixed(2)}${optAng2 ? '*' : ''}`);
+            } catch (e) {}
+        } else {
+            try { console.debug('[cameraDrag] Could not estimate camera angles from centroid'); } catch (e) {}
         }
         
         updateMap(state, saveDatabase, updatePointsList, draw, projectCurrentPoints, autoSaveCurrentImage, lambert93ToGeodetic, geodeticToLambert93, projectSinglePoint, showMapClickModal, syncFromHiddenFields, estimateCameraAngles, statusMessage);
@@ -719,6 +738,14 @@ function drawFOVCone(state, lambert93ToGeodetic) {
     if (state.fovCone) {
         state.map.removeLayer(state.fovCone);
         state.fovCone = null;
+    }
+    if (state.fovSightLine) {
+        state.map.removeLayer(state.fovSightLine);
+        state.fovSightLine = null;
+    }
+    if (state.errorCircle) {
+        state.map.removeLayer(state.errorCircle);
+        state.errorCircle = null;
     }
     
     if (!state.cameraPosition) return;
@@ -823,6 +850,35 @@ function drawFOVCone(state, lambert93ToGeodetic) {
             fillColor: '#FFA500',
             fillOpacity: 0.3
         }).addTo(state.map);
+    }
+
+    // Draw the central line of sight bisecting the FOV cone up to the farthest point.
+    const centerTarget = projectRayToGround(0, 0, maxRange);
+    if (centerTarget) {
+        state.fovSightLine = L.polyline([
+            [camLat, camLon],
+            centerTarget
+        ], {
+            color: '#FF8C00',
+            weight: 2,
+            opacity: 0.9,
+            dashArray: '4 6'
+        }).addTo(state.map);
+    }
+
+    // Draw position error circle when "Show Projected Points" is checked
+    const showProjected = document.getElementById('showProjected');
+    if (showProjected && showProjected.checked && state.cameraPosition &&
+            Number.isFinite(state.positionErrorXY) && state.positionErrorXY > 0) {
+        state.errorCircle = L.circle([state.cameraPosition.lat, state.cameraPosition.lon], {
+            radius: state.positionErrorXY,
+            color: '#e74c3c',
+            weight: 2,
+            fillColor: '#e74c3c',
+            fillOpacity: 0.15,
+            dashArray: '6 4'
+        }).addTo(state.map);
+        state.errorCircle.bindTooltip(`Position error: ±${state.positionErrorXY.toFixed(2)} m`, { permanent: false });
     }
 }
 
@@ -961,42 +1017,17 @@ function handleMapClick(e, showMapClickModal) {
     const lat = e.latlng.lat;
     const lon = e.latlng.lng;
     const coordSystem = State.coordinateSystem || 'latlon';
-    // Respect user's Auto Altitude setting in Map Options; avoid slow/broken elevation calls when disabled
-    const autoAlt = document.getElementById('autoAltitudeCheckbox')?.checked ?? false;
+    // Respect user's Grounded setting in Map Options; avoid slow/broken elevation calls when disabled
+    const autoAlt = document.getElementById('groundedCheckbox')?.checked ?? false;
     if (!autoAlt) {
         // do not fetch elevation; pass null altitude so modal can leave field empty
         showMapClickModal(lat, lon, null, null, coordSystem);
         return;
     }
 
-    // Use IGN Altimetry API (Open Data)
-    fetch(`https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=${lon}&lat=${lat}&resource=ign_rge_alti_wld&zonly=true`)
-        .then(response => response.json())
-        .then(data => {
-            let alt = 100;
-            if (data && data.elevations && data.elevations.length > 0) {
-                alt = Math.round(data.elevations[0]);
-            }
-            // pass the user's preferred coordinate system so the modal can adapt
-            showMapClickModal(lat, lon, alt, null, coordSystem);
-        })
-        .catch(error => {
-            console.error("Error fetching IGN elevation:", error);
-            // Fallback to Open-Elevation if IGN fails
-            fetch(`https://api.open-elevation.com/api/v1/lookup?locations=${lat},${lon}`)
-                .then(response => response.json())
-                .then(elevData => {
-                    let alt = 100;
-                    if (elevData.results && elevData.results.length > 0) {
-                        alt = Math.round(elevData.results[0].elevation);
-                    }
-                    showMapClickModal(lat, lon, alt, null, coordSystem);
-                })
-                .catch(err => {
-                    console.error("Error fetching fallback elevation:", err);
-                    showMapClickModal(lat, lon, 100, null, coordSystem);
-                });
-        });
+    fetchElevation(lat, lon).then(alt => {
+        showMapClickModal(lat, lon, alt ?? 100, null, coordSystem);
+    });
 }
 
 /**

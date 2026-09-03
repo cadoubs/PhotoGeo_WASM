@@ -8,9 +8,9 @@ import * as State from './state.js';
 
 // Get camera position as string with asterisks based on checkboxes
 export function getCameraPositionString() {
-    const x = parseFloat(document.getElementById('camPosX').value).toFixed(1);
-    const y = parseFloat(document.getElementById('camPosY').value).toFixed(1);
-    const z = parseFloat(document.getElementById('camPosZ').value).toFixed(1);
+    const x = parseFloat(document.getElementById('camPosX').value).toFixed(3);
+    const y = parseFloat(document.getElementById('camPosY').value).toFixed(3);
+    const z = parseFloat(document.getElementById('camPosZ').value).toFixed(3);
     const opt0 = document.getElementById('optPos0').checked;
     const opt1 = document.getElementById('optPos1').checked;
     const opt2 = document.getElementById('optPos2').checked;
@@ -47,6 +47,16 @@ export function setCameraPositionString(str) {
         const _optPos0 = document.getElementById('optPos0'); if (_optPos0) _optPos0.checked = parts[0].endsWith('*');
         const _optPos1 = document.getElementById('optPos1'); if (_optPos1) _optPos1.checked = parts[1].endsWith('*');
         const _optPos2 = document.getElementById('optPos2'); if (_optPos2) _optPos2.checked = parts[2].endsWith('*');
+        // Ensure master "toggleAllPos" reflects the individual checkboxes' state
+        try {
+            const masterToggle = document.getElementById('toggleAllPos');
+            if (masterToggle) {
+                // dispatch change events so annotator.js listeners update the master checkbox
+                _optPos0?.dispatchEvent(new Event('change'));
+                _optPos1?.dispatchEvent(new Event('change'));
+                _optPos2?.dispatchEvent(new Event('change'));
+            }
+        } catch (e) { /* ignore */ }
         updateCameraLatLonDisplay();
     }
 }
@@ -270,8 +280,9 @@ export function syncToHiddenFields() {
                 lambertY = lam.y;
                 lambertZ = z;
                 // Swap opt0/opt1 because opt0=Lat maps to LambertY, opt1=Lon maps to LambertX
-                const posStr = `${lambertX.toFixed(1)}${opt1 ? '*' : ''} ${lambertY.toFixed(1)}${opt0 ? '*' : ''} ${lambertZ.toFixed(1)}${opt2 ? '*' : ''}`;
+                const posStr = `${lambertX.toFixed(3)}${opt1 ? '*' : ''} ${lambertY.toFixed(3)}${opt0 ? '*' : ''} ${lambertZ.toFixed(3)}${opt2 ? '*' : ''}`;
                 document.getElementById('camPos').value = posStr;
+                        try { console.debug('DEBUG syncToHiddenFields -> camPos (hidden):', posStr, 'visibleX/Y/Z:', {x: document.getElementById('camPosX').value, y: document.getElementById('camPosY').value, z: document.getElementById('camPosZ').value}); } catch(e){}
             }
         } else {
             // Lambert display already
@@ -281,7 +292,7 @@ export function syncToHiddenFields() {
             if (isNaN(x) || isNaN(y) || isNaN(z)) {
                 document.getElementById('camPos').value = '0 0 0';
             } else {
-                const posStr = `${x.toFixed(1)}${opt0 ? '*' : ''} ${y.toFixed(1)}${opt1 ? '*' : ''} ${z.toFixed(1)}${opt2 ? '*' : ''}`;
+                const posStr = `${x.toFixed(3)}${opt0 ? '*' : ''} ${y.toFixed(3)}${opt1 ? '*' : ''} ${z.toFixed(3)}${opt2 ? '*' : ''}`;
                 document.getElementById('camPos').value = posStr;
             }
         }
@@ -327,7 +338,56 @@ export function syncToHiddenFields() {
     document.getElementById('camAngTol').value = getAnglesTolerancesString();
     document.getElementById('camSensor').value = getCameraSensorString();
     document.getElementById('camFocal').value = getCameraFocalString();
-    document.getElementById('camDist').value = getCameraDistortionString();
+    try {
+        const distStr = getCameraDistortionString();
+        const distNum = parseFloat(distStr.replace('*', ''));
+        document.getElementById('camDist').value = Number.isFinite(distNum) ? `${distNum}` + (distStr.endsWith('*') ? '*' : '') : '0';
+    } catch (e) {
+        document.getElementById('camDist').value = '0';
+    }
+    // Populate canonical numeric camera in State
+    try {
+        // Build canonical numeric camera from visible inputs (convert lat/lon->Lambert93 when needed)
+        try {
+            const visX = parseFloat(document.getElementById('camPosX')?.value);
+            const visY = parseFloat(document.getElementById('camPosY')?.value);
+            let visZ = parseFloat(document.getElementById('camPosZ')?.value);
+            const angAz = parseFloat(document.getElementById('camAngAz')?.value);
+            const angTilt = parseFloat(document.getElementById('camAngTilt')?.value);
+            const angRoll = parseFloat(document.getElementById('camAngRoll')?.value);
+            const sensorHidden = document.getElementById('camSensor').value || '36 24';
+            const focalHidden = parseFloat((document.getElementById('camFocal').value || '50').replace('*',''));
+            const distHidden = parseFloat((document.getElementById('camDist').value || '0').replace('*',''));
+            const sParts = String(sensorHidden).split(/\s+/).map(v=>parseFloat(v));
+
+            let lamX = 0, lamY = 0, lamZ = 0;
+            if (State.coordinateSystem === 'latlon') {
+                // visible X=lat, Y=lon, Z=alt (in display units)
+                const altUnit = State.altitudeUnit || 'meters';
+                if (!isNaN(visX) && !isNaN(visY) && !isNaN(visZ)) {
+                    if (altUnit === 'feet') visZ = visZ / 3.28084;
+                    const lam = geodeticToLambert93(visX, visY, visZ);
+                    lamX = lam.x; lamY = lam.y; lamZ = visZ;
+                }
+            } else {
+                // Lambert display: visible fields already Lambert X/Y/Z
+                lamX = Number.isFinite(visX) ? visX : 0;
+                lamY = Number.isFinite(visY) ? visY : 0;
+                lamZ = Number.isFinite(visZ) ? visZ : 0;
+            }
+
+            const numericCam = {
+                position: { x: lamX, y: lamY, z: lamZ },
+                angles: { azimuth: Number.isFinite(angAz)?angAz:0, tilt: Number.isFinite(angTilt)?angTilt:0, roll: Number.isFinite(angRoll)?angRoll:0 },
+                sensorSize: [ Number.isFinite(sParts[0])?sParts[0]:36, Number.isFinite(sParts[1])?sParts[1]:24 ],
+                focal: Number.isFinite(focalHidden)?focalHidden:50,
+                distortion: Number.isFinite(distHidden)?distHidden:0
+            };
+            State.setCurrentCameraNumeric(numericCam);
+        } catch(e) {
+            /* don't block on numeric camera build */
+        }
+    } catch(e) {}
     updateCameraLatLonDisplay();
 }
 
@@ -337,11 +397,16 @@ export function syncToHiddenFields() {
 // overwriting the visible tolerance inputs (they should remain user-controlled).
 export function syncFromHiddenFields(opts) {
     const skip = opts && opts.skipPositionTolerances;
-    setCameraPositionString(document.getElementById('camPos').value);
-    if (!skip) setPositionTolerancesString(document.getElementById('camPosTol').value);
+    const hiddenPos = document.getElementById('camPos').value;
+    try { console.debug('DEBUG syncFromHiddenFields <- camPos (hidden):', hiddenPos); } catch(e){}
+    // Populate visible fields from hidden BEFORE setCameraPositionString, which dispatches
+    // 'change' on optPos checkboxes → syncToHiddenFields → getCameraAnglesString() reads
+    // visible fields. They must be current or the just-loaded/just-optimised values get overwritten.
     setCameraAnglesString(document.getElementById('camAng').value);
     setAnglesTolerancesString(document.getElementById('camAngTol').value);
     setCameraSensorString(document.getElementById('camSensor').value);
     setCameraFocalString(document.getElementById('camFocal').value);
     setCameraDistortionString(document.getElementById('camDist').value);
+    setCameraPositionString(hiddenPos);
+    if (!skip) setPositionTolerancesString(document.getElementById('camPosTol').value);
 }

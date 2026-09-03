@@ -85,8 +85,6 @@ export function draw() {
             }
             label += ` (${displayAlt.toFixed(1)} ${unit})`;
         }
-        const labelSuffix = p.inactive ? ' (inactive)' : '';
-        label += labelSuffix;
         UI.ctx.strokeText(label, p.x_img + 8 / State.scale, p.y_img - 8 / State.scale);
         UI.ctx.fillText(label, p.x_img + 8 / State.scale, p.y_img - 8 / State.scale);
     });
@@ -177,6 +175,122 @@ export function exportCanvasAsImage(filename = null) {
         return true;
     } catch (e) {
         console.error('Canvas.exportCanvasAsImage failed:', e);
+        return false;
+    }
+}
+
+// Export the original-resolution image with all visible points as a JPG
+export function exportImageWithPointsAsJpg(filename = null) {
+    if (!State.currentImage) {
+        console.error('Canvas.exportImageWithPointsAsJpg: no image available');
+        return false;
+    }
+
+    try {
+        const exportCanvas = document.createElement('canvas');
+        exportCanvas.width = State.currentImage.width;
+        exportCanvas.height = State.currentImage.height;
+        const ctx = exportCanvas.getContext('2d');
+        if (!ctx) {
+            console.error('Canvas.exportImageWithPointsAsJpg: could not create 2D context');
+            return false;
+        }
+
+        ctx.drawImage(State.currentImage, 0, 0, exportCanvas.width, exportCanvas.height);
+
+        // Draw point markers at original image resolution
+        State.addedPoints.forEach((p, i) => {
+            const isSelected = selectedIndices.has(i);
+            const fillStyle = isSelected ? '#FF0000' : (p.inactive ? '#808080' : 'blue');
+            ctx.fillStyle = fillStyle;
+            ctx.strokeStyle = isSelected ? 'black' : 'white';
+            ctx.lineWidth = isSelected ? 3 : 2;
+            ctx.beginPath();
+            ctx.arc(p.x_img, p.y_img, 5, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = isSelected ? '#FF0000' : 'white';
+            ctx.strokeStyle = 'black';
+            ctx.lineWidth = 3;
+            ctx.font = '14px Arial';
+            let label = p.desc;
+            const altitude = (typeof p.z === 'number') ? p.z : (typeof p.z_world === 'number' ? p.z_world : undefined);
+            if (State.displayAltitude && typeof altitude === 'number') {
+                let displayAlt = altitude;
+                let unit = 'm';
+                if (State.altitudeUnit === 'feet') {
+                    displayAlt = altitude * 3.28084;
+                    unit = 'ft';
+                }
+                label += ` (${displayAlt.toFixed(1)} ${unit})`;
+            }
+            ctx.strokeText(label, p.x_img + 8, p.y_img - 8);
+            ctx.fillText(label, p.x_img + 8, p.y_img - 8);
+        });
+
+        if (UI.showProjectedCheckbox?.checked && State.projectedPoints.length > 0) {
+            State.projectedPoints.forEach(p => {
+                if (p.x !== null && p.y !== null) {
+                    const addedPoint = State.addedPoints.find(ap => ap.desc === p.desc);
+                    if (!addedPoint) return;
+
+                    const dx = p.x - addedPoint.x_img;
+                    const dy = p.y - addedPoint.y_img;
+                    const error = Math.sqrt(dx * dx + dy * dy);
+
+                    let lineColor, boxColor;
+                    if (error < 10) {
+                        lineColor = 'rgba(0, 200, 0, 0.7)';
+                        boxColor = 'rgba(0, 200, 0, 0.3)';
+                    } else if (error < 50) {
+                        lineColor = 'rgba(255, 140, 0, 0.7)';
+                        boxColor = 'rgba(255, 140, 0, 0.3)';
+                    } else {
+                        lineColor = 'rgba(255, 0, 0, 0.7)';
+                        boxColor = 'rgba(255, 0, 0, 0.3)';
+                    }
+
+                    ctx.strokeStyle = lineColor;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(addedPoint.x_img, addedPoint.y_img);
+                    ctx.lineTo(p.x, p.y);
+                    ctx.stroke();
+
+                    ctx.fillStyle = boxColor;
+                    ctx.strokeStyle = lineColor.replace('0.7', '0.8');
+                    ctx.lineWidth = 2;
+                    const boxSize = 10;
+                    ctx.fillRect(p.x - boxSize / 2, p.y - boxSize / 2, boxSize, boxSize);
+                    ctx.strokeRect(p.x - boxSize / 2, p.y - boxSize / 2, boxSize, boxSize);
+
+                    if (State.showPixelErrors) {
+                        ctx.fillStyle = 'white';
+                        ctx.strokeStyle = 'black';
+                        ctx.lineWidth = 3;
+                        ctx.font = '12px Arial';
+                        const errorText = `${error.toFixed(1)}px`;
+                        ctx.strokeText(errorText, p.x + 8, p.y + 15);
+                        ctx.fillText(errorText, p.x + 8, p.y + 15);
+                    }
+                }
+            });
+        }
+
+        const exportFilename = filename ||
+            (State.currentImageFile?.name?.replace(/\.[^.]+$/, '') + '_with_points.jpg') ||
+            'image_with_points.jpg';
+
+        const link = document.createElement('a');
+        link.href = exportCanvas.toDataURL('image/jpeg', 0.92);
+        link.download = exportFilename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        return true;
+    } catch (e) {
+        console.error('Canvas.exportImageWithPointsAsJpg failed:', e);
         return false;
     }
 }
@@ -318,8 +432,13 @@ export function handleMouseUp(e, showEditPointMenuFunc, showPointSelectionModalF
                 showEditPointMenuFunc(hitIndex, point, pos, e);
             }
         } else {
-            // Only add new point if not doing selection logic
-            if (!isSelectionToggle) {
+            // Check if click is within image bounds before showing selection modal
+            const isWithinImageBounds = pos.x >= 0 && pos.y >= 0 && 
+                                       pos.x <= State.currentImage.width && 
+                                       pos.y <= State.currentImage.height;
+            
+            // Only add new point if not doing selection logic AND within image bounds
+            if (!isSelectionToggle && isWithinImageBounds) {
                 showPointSelectionModalFunc(pos);
             }
         }

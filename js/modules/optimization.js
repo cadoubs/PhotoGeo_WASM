@@ -9,6 +9,7 @@ import * as Camera from './camera.js';
 import { optimizePhotoGeo } from '../../src/photogeo.js';
 import { lambert93ToGeodetic, geodeticToLambert93 } from '../../src/geodesy.js';
 import { projectPoint } from '../../src/projections.js';
+import { fetchElevation } from './utils.js';
 
 /**
  * Estimate position error in world coordinates (meters, x/y/z)
@@ -121,6 +122,36 @@ export async function runOptimization(
     } catch (e) { /* ignore */ }
     try { console.debug('OPT: initially preserved hidden tolerances', { _preserved_camPosTol, _preserved_camAngTol, _preserved_camFocalTol }); } catch (e) {}
     
+    // Pre-fetch terrain and lock Z before optimization if Grounded is enabled and Z is actually optimized.
+    let _autoAltitudeZ = null;
+    let _originalPosTol = _preserved_camPosTol; // Save original before locking Z
+    const _autoAltEnabled = document.getElementById('groundedCheckbox')?.checked ?? false;
+    const _zIsOptimized = document.getElementById('optPos2')?.checked ?? false;
+    if (_autoAltEnabled && _zIsOptimized && State.cameraPosition && State.cameraPosition.lat && State.cameraPosition.lon) {
+        try {
+            const { fetchElevation } = await import('./utils.js');
+            _autoAltitudeZ = await fetchElevation(State.cameraPosition.lat, State.cameraPosition.lon);
+            if (_autoAltitudeZ !== null) {
+                // Lock Z by removing asterisk and set Z tolerance to near-zero to prevent optimizer from changing it
+                const posEl = document.getElementById('camPos');
+                if (posEl) {
+                    const parts = posEl.value.split(/\s+/);
+                    posEl.value = `${parts[0] || ''} ${parts[1] || ''} ${parts[2]?.replace('*', '') || '0'}`;
+                }
+                // Set Z tolerance to 0.01 (effectively locked) while preserving X/Y tolerances
+                const tolEl = document.getElementById('camPosTol');
+                if (tolEl && _preserved_camPosTol) {
+                    const tolParts = _preserved_camPosTol.split(/\s+/);
+                    _preserved_camPosTol = `${tolParts[0] || '100'} ${tolParts[1] || '100'} 0.01`;
+                    tolEl.value = _preserved_camPosTol;
+                }
+                try { console.debug('OPT: Pre-fetched terrain altitude for auto-altitude locking:', _autoAltitudeZ); } catch (e) {}
+            }
+        } catch (e) { console.warn('OPT: Pre-fetch terrain failed, will attempt post-optimization fallback:', e); }
+    } else if (_autoAltEnabled && !_zIsOptimized) {
+        try { console.debug('OPT: Grounded enabled, but Z is unchecked so terrain fetch is skipped during optimization AND Z will NOT be modified by optimizer.'); } catch (e) {}
+    }
+    
         try { console.debug('OPT: runOptimization start - preserved hidden tolerances', { _preserved_camPosTol, _preserved_camAngTol, _preserved_camFocalTol }); } catch (e) {}
         try {
         // Initialize camera position if not set
@@ -206,10 +237,16 @@ export async function runOptimization(
             document.getElementById('optPos2')?.checked || false
         ];
         // Write optimized Lambert coordinates back into hidden `camPos` string
+        // IMPORTANT: Only update coordinates that were actually optimized. Keep non-optimized ones unchanged.
         try {
             const posEl = document.getElementById('camPos');
             if (posEl && cam && cam.position) {
-                posEl.value = `${cam.position.x.toFixed(1)}${posOptimizable[0] ? '*' : ''} ${cam.position.y.toFixed(1)}${posOptimizable[1] ? '*' : ''} ${cam.position.z.toFixed(1)}${posOptimizable[2] ? '*' : ''}`;
+                const currentParts = posEl.value.split(/\s+/).map(v => parseFloat(v.replace('*', '')));
+                const newX = posOptimizable[0] ? cam.position.x.toFixed(1) : (currentParts[0] || 0).toFixed(1);
+                const newY = posOptimizable[1] ? cam.position.y.toFixed(1) : (currentParts[1] || 0).toFixed(1);
+                const newZ = posOptimizable[2] ? cam.position.z.toFixed(1) : (currentParts[2] || 0).toFixed(1);
+                posEl.value = `${newX}${posOptimizable[0] ? '*' : ''} ${newY}${posOptimizable[1] ? '*' : ''} ${newZ}${posOptimizable[2] ? '*' : ''}`;
+                try { console.debug('OPT: Updated position - X optimized:', posOptimizable[0], 'Y optimized:', posOptimizable[1], 'Z optimized:', posOptimizable[2]); } catch (e) {}
             }
         } catch (e) { console.debug('OPT: failed to write camPos', e); }
 
@@ -225,6 +262,10 @@ export async function runOptimization(
             document.getElementById('optAng2')?.checked || false
         ];
         document.getElementById('camAng').value = `${cam.angles.azimuth.toFixed(2)}${angOptimizable[0] ? '*' : ''} ${cam.angles.tilt.toFixed(2)}${angOptimizable[1] ? '*' : ''} ${cam.angles.roll.toFixed(2)}${angOptimizable[2] ? '*' : ''}`;
+        // Keep visible fields in sync so syncToHiddenFields reads optimised values, not stale ones
+        const _azEl = document.getElementById('camAngAz'); if (_azEl) _azEl.value = cam.angles.azimuth.toFixed(2);
+        const _tiltEl = document.getElementById('camAngTilt'); if (_tiltEl) _tiltEl.value = cam.angles.tilt.toFixed(2);
+        const _rollEl = document.getElementById('camAngRoll'); if (_rollEl) _rollEl.value = cam.angles.roll.toFixed(2);
         
         // Update sensor size (preserve asterisks for optimizable params)
         // Read directly from checkboxes to avoid conversion issues
@@ -233,12 +274,15 @@ export async function runOptimization(
             document.getElementById('optSensor1')?.checked || false
         ];
         document.getElementById('camSensor').value = `${cam.sensorSize[0].toFixed(2)}${sensorOptimizable[0] ? '*' : ''} ${cam.sensorSize[1].toFixed(2)}${sensorOptimizable[1] ? '*' : ''}`;
+        const _swEl = document.getElementById('camSensorW'); if (_swEl) _swEl.value = cam.sensorSize[0].toFixed(2);
+        const _shEl = document.getElementById('camSensorH'); if (_shEl) _shEl.value = cam.sensorSize[1].toFixed(2);
         try { Camera.updateFOVDisplay(); } catch (e) { /* ignore */ }
         
         // Update focal (preserve asterisk for optimizable param)
         // Read directly from checkbox to avoid conversion issues
         const focalOptimizable = document.getElementById('optFocal')?.checked || false;
         document.getElementById('camFocal').value = `${cam.focal.toFixed(2)}${focalOptimizable ? '*' : ''}`;
+        const _focalEl = document.getElementById('camFocalVal'); if (_focalEl) _focalEl.value = cam.focal.toFixed(2);
         try { Camera.updateFOVDisplay(); } catch (e) { /* ignore */ }
         
         // Update distortion (preserve asterisk for optimizable param)
@@ -251,15 +295,54 @@ export async function runOptimization(
         
         // Update cameraPosition from optimized Lambert coordinates
         const geodetic = lambert93ToGeodetic(cam.position.x, cam.position.y, cam.position.z);
+
+        // Apply terrain constraint ONLY if Z was optimized and Grounded is enabled
         if (geodetic) {
+            if (_zIsOptimized && _autoAltitudeZ !== null) {
+                // Use pre-fetched terrain altitude that was locked during optimization
+                const lambertTerrain = geodeticToLambert93(geodetic.lat, geodetic.lon, _autoAltitudeZ);
+                if (lambertTerrain) {
+                    const posEl = document.getElementById('camPos');
+                    if (posEl) {
+                        const parts = posEl.value.split(/\s+/);
+                        const zOpt = posOptimizable[2] ? '*' : '';
+                        posEl.value = `${parts[0] || ''} ${parts[1] || ''} ${lambertTerrain.z.toFixed(1)}${zOpt}`;
+                    }
+                    geodetic.alt = _autoAltitudeZ;
+                    try { console.debug('OPT: Using pre-fetched terrain altitude (Z is optimized):', _autoAltitudeZ); } catch (e) {}
+                }
+            } else if (_zIsOptimized && _autoAltEnabled) {
+                // Fallback: fetch terrain now if pre-fetch failed (only if Z is optimized)
+                const terrainAlt = await fetchElevation(geodetic.lat, geodetic.lon);
+                if (terrainAlt !== null) {
+                    const lambertTerrain = geodeticToLambert93(geodetic.lat, geodetic.lon, terrainAlt);
+                    if (lambertTerrain) {
+                        const posEl = document.getElementById('camPos');
+                        if (posEl) {
+                            const parts = posEl.value.split(/\s+/);
+                            const zOpt = posOptimizable[2] ? '*' : '';
+                            posEl.value = `${parts[0] || ''} ${parts[1] || ''} ${lambertTerrain.z.toFixed(1)}${zOpt}`;
+                        }
+                        geodetic.alt = terrainAlt;
+                        try { console.debug('OPT: Fallback post-optimization terrain fetch succeeded (Z is optimized):', terrainAlt); } catch (e) {}
+                    }
+                }
+            } else if (!_zIsOptimized && _autoAltEnabled) {
+                try { console.debug('OPT: Z is not optimized so Grounded option is ignored. Z will remain constant.'); } catch (e) {}
+            }
             State.setCameraPosition({ lat: geodetic.lat, lon: geodetic.lon, alt: geodetic.alt });
         }
         
         // Use preserved tolerance values captured at start
-        const posTolValue = _preserved_camPosTol;
+        const posTolValue = _originalPosTol; // Use original tolerance (not the Z-locked version)
         const angTolValue = _preserved_camAngTol;
         const focalTolValue = _preserved_camFocalTol;
         try { console.debug('OPT: using preserved hidden tolerances', { posTolValue, angTolValue, focalTolValue, visibleX: _visible_camPosTolX, visibleY: _visible_camPosTolY }); } catch (e) {}
+
+        // Restore original tolerances to hidden fields
+        if (document.getElementById('camPosTol')) {
+            document.getElementById('camPosTol').value = posTolValue;
+        }
 
         // Log visible tolerance fields before sync
         try { console.debug('OPT: visible tolerances BEFORE sync', {
@@ -296,26 +379,17 @@ export async function runOptimization(
             Camera.setCameraFocalString(document.getElementById('camFocal')?.value);
         } catch (e) { console.debug('OPT: setCameraFocalString failed', e); }
 
-        // Fallback: if visible X/Y tolerance fields are empty or zero, restore from hidden string parts
+        // CRITICAL: Restore captured visible tolerance values to prevent them from being lost during optimization
         try {
             const txEl = document.getElementById('camPosTolX');
             const tyEl = document.getElementById('camPosTolY');
             const tzEl = document.getElementById('camPosTolZ');
-            // If we captured visible non-empty values before optimization, prefer them
-            if (txEl && _visible_camPosTolX && _visible_camPosTolX !== '' && parseFloat(_visible_camPosTolX) !== 0) txEl.value = _visible_camPosTolX;
-            if (tyEl && _visible_camPosTolY && _visible_camPosTolY !== '' && parseFloat(_visible_camPosTolY) !== 0) tyEl.value = _visible_camPosTolY;
-            if (tzEl && _visible_camPosTolZ && _visible_camPosTolZ !== '' && parseFloat(_visible_camPosTolZ) !== 0) tzEl.value = _visible_camPosTolZ;
-            if ((txEl && (!txEl.value || parseFloat(txEl.value) === 0)) || (tyEl && (!tyEl.value || parseFloat(tyEl.value) === 0))) {
-                const parts = (document.getElementById('camPosTol')?.value || '').split(/\s+/).map(v => parseFloat(v));
-                if (parts.length >= 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])) {
-                    if (txEl) txEl.value = parts[0];
-                    if (tyEl) tyEl.value = parts[1];
-                } else {
-                    if (txEl) txEl.value = 100;
-                    if (tyEl) tyEl.value = 100;
-                }
-            }
-        } catch (e) { /* ignore fallback errors */ }
+            // Always restore the values we captured before optimization started
+            if (txEl && _visible_camPosTolX !== undefined) txEl.value = _visible_camPosTolX;
+            if (tyEl && _visible_camPosTolY !== undefined) tyEl.value = _visible_camPosTolY;
+            if (tzEl && _visible_camPosTolZ !== undefined) tzEl.value = _visible_camPosTolZ;
+            try { console.debug('OPT: Restored captured tolerance values - X:', _visible_camPosTolX, 'Y:', _visible_camPosTolY, 'Z:', _visible_camPosTolZ); } catch (e) {}
+        } catch (e) { console.warn('OPT: Failed to restore captured tolerance values:', e); }
         
         // Update projected points
         State.setProjectedPoints(result.points.map(p => ({
@@ -326,18 +400,14 @@ export async function runOptimization(
         
         UI.showProjectedCheckbox.checked = true;
         drawFunc();
-        
+
+        // Pre-compute position error so circle is ready when drawFOVCone runs
+        const posError = estimatePositionError(result.finalError, activePoints, result.camera, imageSize);
+        State.setPositionErrorXY(posError.x_err);
+
         // Update camera marker and FOV cone with optimized position
         updateCameraMarkerOnMapFunc();
         drawFOVConeFunc();
-        
-        // Pan to camera if it's outside current bounds (keep zoom level)
-        if (State.cameraPosition) {
-            const bounds = State.map.getBounds();
-            if (!bounds.contains([State.cameraPosition.lat, State.cameraPosition.lon])) {
-                State.map.panTo([State.cameraPosition.lat, State.cameraPosition.lon]);
-            }
-        }
         updateMapFunc();
         
         // Update inactive points positions based on optimized camera parameters
@@ -362,8 +432,6 @@ export async function runOptimization(
             }, 150);
         } catch (e) { /* ignore scheduling errors */ }
         
-        // Estimate position error in meters
-        const posError = estimatePositionError(result.finalError, activePoints, result.camera, imageSize);
         const improvement = ((1 - result.finalError / result.initialError) * 100).toFixed(1);
         
         UI.statusMessage.textContent = `Optimization complete! Error: ${result.finalError.toFixed(2)} px | Position: ±${posError.x_err.toFixed(2)}m (X/Y) ±${posError.z_err.toFixed(2)}m (Z) | Improved ${improvement}%`;

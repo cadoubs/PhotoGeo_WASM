@@ -55,10 +55,15 @@ export function rotationX(angle) {
  * @returns {Array<Array<number>>} 3x3 rotation matrix
  */
 export function createRotationMatrix(azimuth, tilt, roll) {
-    // Convert azimuth from geographic to mathematical convention
-    const azRad = (90.0 - azimuth) * Math.PI / 180;
-    const tiltRad = tilt * Math.PI / 180;
-    const rollRad = roll * Math.PI / 180;
+    // Geographic azimuth convention: 0° = North, 90° = East.
+    // The camera model expects world-to-camera rotation where forward is +X,
+    // left is +Y and up is +Z. A positive tilt means the camera is pitched up,
+    // so the pitch sign is opposite the raw rotation matrix convention.
+    // For a point directly north of the camera, the local X axis should be positive,
+    // which corresponds to rotating by -90° in standard mathematical coordinates.
+    const azRad = (azimuth - 90.0) * Math.PI / 180;
+    const tiltRad = -tilt * Math.PI / 180;
+    const rollRad = -roll * Math.PI / 180;
     
     const Rz = rotationZ(azRad);
     const Ry = rotationY(tiltRad);

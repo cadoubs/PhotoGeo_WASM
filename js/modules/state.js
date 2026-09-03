@@ -28,6 +28,9 @@ export let map = null;
 export let mapMarkers = [];
 export let cameraMarker = null;
 export let fovCone = null;
+export let fovSightLine = null;
+export let errorCircle = null;
+export let positionErrorXY = null;
 export let highlightedMarker = null;
 export let originalMarkerIcon = null;
 export let cameraPosition = null;
@@ -39,6 +42,11 @@ export let mapViewInitialized = false;
 // Coordinate system preferences
 export let coordinateSystem = 'latlon'; // 'latlon' or 'lambert93'
 export let altitudeUnit = 'meters'; // 'meters' or 'feet'
+
+// Canonical numeric camera object (populated by camera sync functions)
+export let currentCameraNumeric = null;
+
+export function setCurrentCameraNumeric(cam) { currentCameraNumeric = cam; }
 
 // Altitude display toggle
 // Load display defaults from localStorage when available
@@ -68,6 +76,9 @@ export function setMap(m) { map = m; }
 export function setMapMarkers(markers) { mapMarkers = markers; }
 export function setCameraMarker(marker) { cameraMarker = marker; }
 export function setFOVCone(cone) { fovCone = cone; }
+export function setFOVSightLine(line) { fovSightLine = line; }
+export function setErrorCircle(c) { errorCircle = c; }
+export function setPositionErrorXY(val) { positionErrorXY = val; }
 export function setHighlightedMarker(marker) { highlightedMarker = marker; }
 export function setOriginalMarkerIcon(icon) { originalMarkerIcon = icon; }
 export function setCameraPosition(pos) { cameraPosition = pos; }

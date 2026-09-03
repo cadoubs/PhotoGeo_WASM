@@ -133,6 +133,7 @@ function handleTxtFileLoad(
         return;
     }
     
+    
     const reader = new FileReader();
     reader.onload = (event) => {
         try {

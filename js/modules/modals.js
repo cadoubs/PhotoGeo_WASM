@@ -545,49 +545,94 @@ function showMapClickModal(
 /**
  * Estimate camera angles from camera position and added points
  */
-function estimateCameraAngles(cameraPos, addedPoints) {
+function estimateCameraAngles(cameraPos, addedPoints, imageSize = null) {
     if (!addedPoints || addedPoints.length === 0) {
         return null;
     }
-    
+
     const camParts = cameraPos.split(/\s+/).map(v => parseFloat(v.replace('*', '')));
-    if (camParts.length !== 3) return null;
-    
+    if (camParts.length !== 3 || !camParts.every(v => Number.isFinite(v))) return null;
+
     const [cx, cy, cz] = camParts;
-    
+    const imageW = Number.isFinite(imageSize?.[0]) ? imageSize[0] : 2000;
+    const imageH = Number.isFinite(imageSize?.[1]) ? imageSize[1] : 1500;
+
+    // Collect valid world points and their image locations.
     let sumX = 0, sumY = 0, sumZ = 0, count = 0;
-    
+    let sumImgX = 0, sumImgY = 0, countImg = 0;
+    const validPointsList = [];
+
     for (const p of addedPoints) {
-        if (p.x_world != null && p.y_world != null && p.z_world != null) {
+        if (p.x_world != null && p.y_world != null && p.z_world != null &&
+            Number.isFinite(p.x_world) && Number.isFinite(p.y_world) && Number.isFinite(p.z_world)) {
             sumX += p.x_world;
             sumY += p.y_world;
             sumZ += p.z_world;
             count++;
+            validPointsList.push(p);
+        }
+        if (p.x_img != null && p.y_img != null && Number.isFinite(p.x_img) && Number.isFinite(p.y_img)) {
+            sumImgX += p.x_img;
+            sumImgY += p.y_img;
+            countImg++;
         }
     }
-    
+
     if (count === 0) return null;
-    
+
     const avgX = sumX / count;
     const avgY = sumY / count;
     const avgZ = sumZ / count;
-    
-    const dx = avgX - cx;
-    const dy = avgY - cy;
-    const dz = avgZ - cz;
-    
-    const mathAngle = Math.atan2(dy, dx) * 180 / Math.PI;
-    let azimuth = 90 - mathAngle;
-    
-    while (azimuth > 180) azimuth -= 360;
-    while (azimuth < -180) azimuth += 360;
-    
-    const dist2d = Math.sqrt(dx * dx + dy * dy);
-    const tilt = Math.atan2(dz, dist2d) * 180 / Math.PI;
-    
+
+    // The centroid of world points is only a rough guess. When the points are clustered
+    // in one part of the image, the true viewing direction is biased by the image center.
+    // Use the image centroid as a correction term so the estimate tracks the actual frame.
+    const avgImgX = countImg > 0 ? sumImgX / countImg : imageW / 2;
+    const avgImgY = countImg > 0 ? sumImgY / countImg : imageH / 2;
+    const imgCenterX = imageW / 2;
+    const imgCenterY = imageH / 2;
+    const screenOffsetX = avgImgX - imgCenterX;
+    const screenOffsetY = avgImgY - imgCenterY;
+
+    const dxBase = avgX - cx;
+    const dyBase = avgY - cy;
+    const dzBase = avgZ - cz;
+    const baseDist = Math.hypot(dxBase, dyBase, dzBase) || 1;
+
+    // Convert image-space offset into a small world-space correction. The factor is kept
+    // moderate so a top-heavy cluster cannot dominate the azimuth/tilt estimate.
+    const xCorrection = (screenOffsetX / Math.max(imageW, 1)) * baseDist * 1.5;
+    const yCorrection = -(screenOffsetY / Math.max(imageH, 1)) * baseDist * 1.5;
+
+    const targetX = avgX + xCorrection;
+    const targetY = avgY + yCorrection;
+    const targetZ = avgZ;
+
+    const dx = targetX - cx;
+    const dy = targetY - cy;
+    const dz = targetZ - cz;
+    const horizDist = Math.hypot(dx, dy);
+    const safeHorizDist = Math.max(horizDist, 1e-4);
+
+    let azimuth = Math.atan2(dx, dy) * 180 / Math.PI;
+    azimuth = ((azimuth + 540) % 360) - 180;
+
+    const tilt = Math.atan2(dz, safeHorizDist) * 180 / Math.PI;
+
+    try {
+        if (console && console.debug) {
+            const pointDebugStr = validPointsList.slice(0, 3).map(p => `${p.desc}:[${p.x_world.toFixed(0)},${p.y_world.toFixed(0)},${p.z_world.toFixed(0)}]`).join(', ');
+            console.debug(`[estimateCameraAngles] World centroid + image-center bias from ${count}/${addedPoints.length} valid points:
+Camera: [${cx.toFixed(0)}, ${cy.toFixed(0)}, ${cz.toFixed(0)}] | World centroid: [${avgX.toFixed(0)}, ${avgY.toFixed(0)}, ${avgZ.toFixed(0)}] | Image centroid: [${avgImgX.toFixed(1)}, ${avgImgY.toFixed(1)}] / [${imageW}, ${imageH}]
+Sample points: ${pointDebugStr}${count > 3 ? '...' : ''}
+Correction: dx=${xCorrection.toFixed(1)}, dy=${yCorrection.toFixed(1)} | Vector: dx=${dx.toFixed(1)}, dy=${dy.toFixed(1)}, dz=${dz.toFixed(1)}, horizDist=${horizDist.toFixed(1)}
+Calculation: azimuth=atan2(dx, dy)=${azimuth.toFixed(1)}°, tilt=${tilt.toFixed(1)}°`);
+        }
+    } catch (e) { /* ignore */ }
+
     return {
-        azimuth: azimuth.toFixed(1),
-        tilt: tilt.toFixed(1),
-        roll: '0'
+        azimuth: Number(azimuth.toFixed(1)),
+        tilt: Number(tilt.toFixed(1)),
+        roll: 0
     };
 }

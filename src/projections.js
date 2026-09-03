@@ -67,17 +67,17 @@ function worldToCameraSpace(worldPoint, camera) {
         worldPoint.z - camera.position.z
     ];
     
-    // Rotate to camera orientation
+    // Rotate to camera orientation.
+    // The camera model uses +X as forward, +Y as left, +Z as up, so we use the
+    // direct rotation matrix instead of the inverse transpose.
     const R = createRotationMatrix(
         camera.angles.azimuth,
         camera.angles.tilt,
         camera.angles.roll
     );
+    try { console.debug('DEBUG worldToCameraSpace -> angles used:', camera.angles, 'rotation matrix R:', R); } catch(e){}
     
-    // Transpose for world-to-camera (inverse rotation)
-    const Rt = transpose(R);
-    
-    return matvec(Rt, translated);
+    return matvec(R, translated);
 }
 
 /**
@@ -100,16 +100,18 @@ function transpose(m) {
 function cameraToSensorSpace(cameraPoint, focal) {
     const [x, y, z] = cameraPoint;
     
-    // Camera axes: X=forward, Y=left, Z=up (matching Python)
-    // Check if in front (X > 0)
-    if (x <= 0) return null;
+    // Camera axes: X=forward, Y=left, Z=up.
+    // Reject points too close to the camera plane or behind the camera.
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return null;
+    if (x <= 1e-6) return null;
     
-    // Pinhole projection onto sensor
-    // y_sensor = -f * Y / X (negative because Y is left)
-    // z_sensor = f * Z / X
+    // Pinhole projection onto sensor.
+    // Camera-local Y is positive to the left, so a point on the right side of the frame
+    // must produce a negative sensor x coordinate before conversion to image pixels.
     const sensorX = -focal * y / x;
     const sensorY = focal * z / x;
     
+    if (!Number.isFinite(sensorX) || !Number.isFinite(sensorY)) return null;
     return [sensorX, sensorY];
 }
 
@@ -152,6 +154,13 @@ function sensorToImageSpace(sensorPoint, sensorSize, imageSize) {
     const [sensorX, sensorY] = sensorPoint;
     const [sensorW, sensorH] = sensorSize;
     const [imageW, imageH] = imageSize;
+
+    if (!Number.isFinite(sensorX) || !Number.isFinite(sensorY)) {
+        return { x: NaN, y: NaN };
+    }
+    if (!Number.isFinite(sensorW) || sensorW <= 0 || !Number.isFinite(sensorH) || sensorH <= 0) {
+        return { x: NaN, y: NaN };
+    }
     
     // Convert mm to normalized coordinates (-0.5 to 0.5)
     const normX = sensorX / sensorW;
@@ -161,6 +170,9 @@ function sensorToImageSpace(sensorPoint, sensorSize, imageSize) {
     const pixelX = imageW * (0.5 + normX);
     const pixelY = imageH * (0.5 - normY); // Y is inverted
     
+    if (!Number.isFinite(pixelX) || !Number.isFinite(pixelY)) {
+        return { x: NaN, y: NaN };
+    }
     return { x: pixelX, y: pixelY };
 }
 
